@@ -208,7 +208,7 @@ class NativeBle(private val handle: Long) {
         if (action == 9) {
             if (Build.VERSION.SDK_INT < 26) fail(15, "PHY query requires API 26")
             begin("phy")
-            if (!current.readPhy()) fail(21, "readPhy rejected")
+            current.readPhy()
             return@synchronized await(end)
         }
         if (action == 3) {
