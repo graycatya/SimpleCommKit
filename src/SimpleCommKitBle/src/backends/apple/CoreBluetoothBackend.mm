@@ -350,6 +350,8 @@ public:
     }
     uint16_t mtu(const Operation& op) override { unsupported(op); }
     SimpleCommKitBlePhyInfo phyInfo(const Operation& op) override { unsupported(op); }
+    void requestPhy(SimpleCommKitBlePhy, SimpleCommKitBlePhy, SimpleCommKitBlePhyCodedOption,
+                    const Operation& op) override { unsupported(op); }
     std::vector<SimpleCommKitBleService> services(const Operation& op) override {
         discover(op); auto s = state_; return s->sync([s] {
             s->requirePeripheral(); std::vector<SimpleCommKitBleService> out;

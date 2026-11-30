@@ -94,6 +94,9 @@ public:
     virtual uint16_t mtu(const Operation&) = 0;
     // Link-layer PHY of the current connection; PHY_UNKNOWN when unavailable.
     virtual SimpleCommKitBlePhyInfo phyInfo(const Operation&) = 0;
+    // Advisory request; returns after submitting, never waits for the update.
+    virtual void requestPhy(SimpleCommKitBlePhy tx, SimpleCommKitBlePhy rx,
+        SimpleCommKitBlePhyCodedOption option, const Operation&) = 0;
     virtual std::vector<SimpleCommKitBleService> services(const Operation&) = 0;
     // Empty descriptor selects a characteristic. UUID ambiguity must fail.
     virtual std::vector<uint8_t> read(const std::string& service,

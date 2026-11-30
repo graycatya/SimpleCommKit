@@ -41,6 +41,16 @@ void facade(){
     central.set_CurrentPeripheral(p.value);CHECK(central.peripheral_Is_Connectable());central.peripheral_Connect();
     CHECK(central.peripheral_Is_Connected());CHECK(central.peripheral_Get_Tx_Power()==-7);CHECK(central.peripheral_Get_Mtu()==247);
     CHECK(central.peripheral_Can_Configure_Phy());CHECK(central.peripheral_Get_Phy().tx_phy==PHY_LE_1M);CHECK(central.peripheral_Get_Phy().rx_phy==PHY_LE_2M);
+    CHECK(central.peripheral_Request_Phy(PHY_LE_1M,PHY_LE_1M));
+    until([&]{return control->phyRequestTx==1;});CHECK(control->phyRequestRx==1);CHECK(control->phyRequestOption==0);
+    CHECK(central.peripheral_Request_Phy(PHY_LE_CODED,PHY_LE_CODED,PHY_CODED_S2));
+    until([&]{return control->phyRequestTx==4;});CHECK(control->phyRequestRx==4);CHECK(control->phyRequestOption==1);
+    error=0;CHECK(!central.peripheral_Request_Phy(PHY_UNKNOWN,PHY_LE_1M));
+    until([&]{return error==ErrorCodes::SimpleCommKitBleInvalidArgument;});
+    error=0;CHECK(!central.peripheral_Request_Phy(PHY_LE_CODED,PHY_LE_2M));
+    until([&]{return error==ErrorCodes::SimpleCommKitBleInvalidArgument;});
+    error=0;CHECK(!central.peripheral_Request_Phy(PHY_LE_1M,PHY_LE_1M,PHY_CODED_S2));
+    until([&]{return error==ErrorCodes::SimpleCommKitBleInvalidArgument;});error=0;
     std::atomic<int> phyUpdated{0};central.peripheral_Set_Callback_On_Phy_Updated([&](SimpleCommKitBlePhyInfo info){CHECK(info.tx_phy==PHY_LE_2M);++phyUpdated;});
     Event phyEvent{EventType::PhyUpdated,control->generation.load()};phyEvent.phy.tx_phy=PHY_LE_2M;phyEvent.phy.rx_phy=PHY_LE_2M;
     control->emit(phyEvent);until([&]{return phyUpdated==1;});

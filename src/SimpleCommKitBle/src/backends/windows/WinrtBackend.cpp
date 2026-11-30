@@ -434,6 +434,8 @@ public:
         return native([&] { requireConnected(op); return session.MaxPduSize(); });
     }
     SimpleCommKitBlePhyInfo phyInfo(const Operation& op) override { unsupported(op); }
+    void requestPhy(SimpleCommKitBlePhy, SimpleCommKitBlePhy, SimpleCommKitBlePhyCodedOption,
+                    const Operation& op) override { unsupported(op); }
     std::vector<SimpleCommKitBleService> services(const Operation& op) override {
         return native([&] {
             refreshServices(op); std::vector<SimpleCommKitBleService> out;

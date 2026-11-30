@@ -261,6 +261,13 @@ public:
         if (bytes.size() != 2) throw Failure(ErrorCodes::SimpleCommKitBleGattError);
         return {static_cast<SimpleCommKitBlePhy>(bytes[0]), static_cast<SimpleCommKitBlePhy>(bytes[1])};
     }
+    void requestPhy(SimpleCommKitBlePhy tx, SimpleCommKitBlePhy rx,
+                    SimpleCommKitBlePhyCodedOption option, const Operation& op) override {
+        requirePeripheral(op);
+        const std::vector<uint8_t> payload{static_cast<uint8_t>(tx), static_cast<uint8_t>(rx),
+                                           static_cast<uint8_t>(option)};
+        transact(10, "", "", "", payload, 0, op);
+    }
     std::vector<SimpleCommKitBleService> services(const Operation& op) override {
         requirePeripheral(op); auto bytes = transact(3, "", "", "", {}, 0, op);
         std::istringstream input(std::string(bytes.begin(), bytes.end()));

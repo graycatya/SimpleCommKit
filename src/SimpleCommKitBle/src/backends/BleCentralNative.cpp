@@ -239,6 +239,17 @@ QUERY(peripheral_Is_Paired,paired,bool)
 bool SimpleCommKitBleCentral::peripheral_Can_Configure_Phy(){
     auto s=d_ptr->state;return s->call([](auto& b,const auto&){return b.capabilities().phy;},true);
 }
+bool SimpleCommKitBleCentral::peripheral_Request_Phy(SimpleCommKitBlePhy tx, SimpleCommKitBlePhy rx,
+                                                     SimpleCommKitBlePhyCodedOption option){
+    auto s=d_ptr->state;
+    const bool codedTx=tx==PHY_LE_CODED,codedRx=rx==PHY_LE_CODED;
+    const bool optionValid=option==PHY_CODED_NO_PREFERRED||option==PHY_CODED_S2||option==PHY_CODED_S8;
+    if(tx==PHY_UNKNOWN||rx==PHY_UNKNOWN||codedTx!=codedRx||!optionValid||
+       (!codedTx&&option!=PHY_CODED_NO_PREFERRED)){
+        s->report(ErrorCodes::SimpleCommKitBleInvalidArgument);return false;
+    }
+    return s->call([=](auto& b,const auto& o){b.requestPhy(tx,rx,option,o);return true;});
+}
 void SimpleCommKitBleCentral::peripheral_Set_Callback_On_Phy_Updated(std::function<void(SimpleCommKitBlePhyInfo)> callback){
     auto s=d_ptr->state;std::lock_guard<std::mutex> lock(s->mutex);s->phyUpdated.swap(callback);
 }

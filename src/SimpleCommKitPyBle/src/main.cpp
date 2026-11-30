@@ -51,6 +51,12 @@ void wrap_enums(py::module& m) {
         .value("PHY_LE_2M", SimpleCommKitBlePhy::PHY_LE_2M)
         .value("PHY_LE_CODED", SimpleCommKitBlePhy::PHY_LE_CODED)
         .export_values();
+    py::enum_<SimpleCommKitBlePhyCodedOption>(m, "PhyCodedOption",
+        "Coded PHY preference for peripheral_request_phy.")
+        .value("PHY_CODED_NO_PREFERRED", SimpleCommKitBlePhyCodedOption::PHY_CODED_NO_PREFERRED)
+        .value("PHY_CODED_S2", SimpleCommKitBlePhyCodedOption::PHY_CODED_S2)
+        .value("PHY_CODED_S8", SimpleCommKitBlePhyCodedOption::PHY_CODED_S8)
+        .export_values();
 }
 
 // ============================================================================
@@ -320,6 +326,12 @@ void wrap_ble_central(py::module& m) {
         .def("peripheral_get_phy", &SimpleCommKitBleCentral::peripheral_Get_Phy,
             py::call_guard<py::gil_scoped_release>(),
             "Get the current link-layer PHY (observation only).")
+        .def("peripheral_request_phy", &SimpleCommKitBleCentral::peripheral_Request_Phy,
+            py::call_guard<py::gil_scoped_release>(),
+            py::arg("tx"), py::arg("rx"),
+            py::arg("option") = PHY_CODED_NO_PREFERRED,
+            "Request a PHY preference. True means submitted, not applied; "
+            "verify with peripheral_get_phy() or the PHY-updated callback.")
         .def("peripheral_set_callback_on_phy_updated",
             [](SimpleCommKitBleCentral& self, py::function callback) {
                 self.peripheral_Set_Callback_On_Phy_Updated(

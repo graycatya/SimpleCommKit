@@ -63,6 +63,19 @@ class NativeBle(private val handle: Long) {
     private val subscriptions = mutableSetOf<Pair<String, String>>()
 
     private fun fail(code: Int, message: String): Nothing = throw BleFailure(65536 + code, message)
+    // Android uses 1/2/3 for 1M/2M/Coded; the public enum uses the HCI mask 1/2/4.
+    private fun publicPhy(value: Int): Byte = when (value) {
+        BluetoothDevice.PHY_LE_1M -> 1
+        BluetoothDevice.PHY_LE_2M -> 2
+        BluetoothDevice.PHY_LE_CODED -> 4
+        else -> 0
+    }.toByte()
+    private fun androidPhy(value: Int): Int = when (value) {
+        1 -> BluetoothDevice.PHY_LE_1M
+        2 -> BluetoothDevice.PHY_LE_2M
+        4 -> BluetoothDevice.PHY_LE_CODED
+        else -> -1
+    }
     private fun closeGatt() {
         val old = gatt
         gatt = null; linked = false; subscriptions.clear()
@@ -129,13 +142,13 @@ class NativeBle(private val handle: Long) {
         override fun onPhyRead(current: BluetoothGatt, txPhy: Int, rxPhy: Int, status: Int) {
             synchronized(gattLock) {
                 if (gatt === current)
-                    finish("phy", null, status, byteArrayOf(txPhy.toByte(), rxPhy.toByte()))
+                    finish("phy", null, status, byteArrayOf(publicPhy(txPhy), publicPhy(rxPhy)))
             }
         }
         override fun onPhyUpdate(current: BluetoothGatt, txPhy: Int, rxPhy: Int, status: Int) {
             synchronized(gattLock) {
                 if (gatt === current && linked && status == BluetoothGatt.GATT_SUCCESS)
-                    nativeGattEvent(handle, token, 3, "", "", byteArrayOf(txPhy.toByte(), rxPhy.toByte()))
+                    nativeGattEvent(handle, token, 3, "", "", byteArrayOf(publicPhy(txPhy), publicPhy(rxPhy)))
             }
         }
         @Deprecated("Legacy callback for Android <33")
@@ -210,6 +223,18 @@ class NativeBle(private val handle: Long) {
             begin("phy")
             current.readPhy()
             return@synchronized await(end)
+        }
+        if (action == 10) {
+            if (Build.VERSION.SDK_INT < 26) fail(15, "PHY request requires API 26")
+            if (payload.size != 3) fail(18, "Invalid PHY request")
+            val tx = androidPhy(payload[0].toInt() and 0xFF)
+            val rx = androidPhy(payload[1].toInt() and 0xFF)
+            val option = payload[2].toInt() and 0xFF
+            if (tx < 0 || rx < 0 || option !in 0..2) fail(18, "Invalid PHY request")
+            if ((tx == BluetoothDevice.PHY_LE_CODED) != (rx == BluetoothDevice.PHY_LE_CODED))
+                fail(18, "Coded PHY must be requested for both directions")
+            current.setPreferredPhy(tx, rx, option)
+            return@synchronized ByteArray(0)
         }
         if (action == 3) {
             begin("services")

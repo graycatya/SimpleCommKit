@@ -8,7 +8,12 @@
 ## 2. Android 实现
 
 - [x] 2.1 在 `NativeBle.kt` 增加 action 9（`readPhy` 等待 `onPhyRead`）与 `onPhyUpdate` 事件（type 3），并在 `AndroidScanState.h` 转换为 `PhyUpdated`；验证：JNI 侧编译通过，C++ 事件路径由契约测试覆盖。
-- [ ] 2.2 在 Android 工程构建 Kotlin 桥接，并在真机确认 `peripheral_Get_Phy()` 返回真实 tx/rx PHY、`onPhyUpdate` 可收到；验证：记录设备型号、Android 版本与实际 PHY 值。
+  - 修正（2026-11-30）：`BluetoothGatt.readPhy()` 的官方签名为 `void`，原 `if (!readPhy())` 无法编译；已改为调用后等待 `onPhyRead`，重新构建 AAR 与探针通过。
+- [x] 2.2 在 Android 工程构建 Kotlin 桥接，并在真机确认 `peripheral_Get_Phy()` 返回真实 tx/rx PHY、`onPhyUpdate` 可收到；验证：记录设备型号、Android 版本与实际 PHY 值。
+  - 2026-11-30 真机 CLS-AL00 / Android 12（API 31）：连接 VOXAi_845D（50:C0:F0:6D:84:5D），MTU 247，`peripheral_Get_Phy()` 返回 tx=2M/rx=2M，等待 5 秒后复读仍为 2M，PHY 读取 PASS。
+  - 2026-11-30 通过后续 `add-ble-phy-request` 的显式请求多次重试后观察到
+    `onPhyUpdate` 2M → 1M → 2M，事件回调与变化链路均已验证。
+  - 探针新增设备选择界面与 `phy_only` 模式，可用任意可连接 BLE 设备复测。
 
 ## 3. 非 Android 后端降级
 
@@ -24,6 +29,14 @@
 
 - [x] 5.1 独立测试目录全量运行；验证：`ctest --test-dir build/ble-tests --output-on-failure` 5/5 通过。
 - [ ] 5.2 真机回归：确认新增观测接口不改变连接、MTU 协商、读写与订阅行为；验证：Android 与至少一个桌面后端完成一轮既有会话。
+  - 2026-11-30 Android 侧完成 PHY-only 会话：扫描、连接、MTU 247、PHY 读取、断开均正常；完整 Read/Write/Notify 与桌面后端回归仍未执行。
+
+## 6. 验证工具与构建（2026-11-30）
+
+- [x] Android 探针加入手动界面：扫描并选择设备，按钮执行 PHY 或 IM948 测试；保留 `device_address` 自动模式和新增 `run_scan` 扫描回归入口。
+- [x] `NativeProbe.cpp` 新增 `nativeScanDevices()`、`nativePhy()`；修复 `adapter_Scan_For()` 秒/毫秒单位错误、结果重复输出以及 `readPhy()` 返回值编译问题。
+- [x] `tests/android/ble-probe/build_probe.py` 按平台选择 `aapt`/`zipalign`，可在 macOS 构建。
+- [x] 验证：APK 构建、安装与界面操作通过；扫描 26–60 个设备无重复；PHY 真机读取 PASS；主机 `ctest` 3/3 通过。
 
 ## Workflow follow-up
 

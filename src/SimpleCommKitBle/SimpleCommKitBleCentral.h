@@ -39,6 +39,14 @@ struct SimpleCommKitBlePhyInfo {
     SimpleCommKitBlePhy rx_phy = PHY_UNKNOWN;
 };
 
+// Coded PHY preference for peripheral_Request_Phy. NO_PREFERRED is required
+// for 1M/2M and is also accepted for Coded; S2/S8 only apply to Coded.
+enum SimpleCommKitBlePhyCodedOption : int32_t {
+    PHY_CODED_NO_PREFERRED = 0,
+    PHY_CODED_S2 = 1,
+    PHY_CODED_S8 = 2
+};
+
 struct SimpleCommKitBlePeripheral {
     std::string identifier;
     std::string address;
@@ -100,11 +108,12 @@ public:
     int16_t peripheral_Get_Tx_Power();
     uint16_t peripheral_Get_Mtu();
 
-    // PHY is observational only: the library never changes it. Android returns
-    // the real link-layer PHY; other backends report false/PHY_UNKNOWN and
-    // raise SimpleCommKitBleNotSupported through set_Callback_Error.
+    // PHY is observed by default. An explicit peripheral_Request_Phy() asks the
+    // platform for a PHY preference; the request is advisory and does not block.
     bool peripheral_Can_Configure_Phy();
     SimpleCommKitBlePhyInfo peripheral_Get_Phy();
+    bool peripheral_Request_Phy(SimpleCommKitBlePhy tx, SimpleCommKitBlePhy rx,
+                                SimpleCommKitBlePhyCodedOption option = PHY_CODED_NO_PREFERRED);
     void peripheral_Set_Callback_On_Phy_Updated(std::function<void(SimpleCommKitBlePhyInfo)> on_phy_updated);
 
     void peripheral_Connect();

@@ -292,6 +292,8 @@ public:
     }
     uint16_t mtu(const Operation&) override { throw Failure(ErrorCodes::SimpleCommKitBleNotSupported); }
     SimpleCommKitBlePhyInfo phyInfo(const Operation&) override { throw Failure(ErrorCodes::SimpleCommKitBleNotSupported); }
+    void requestPhy(SimpleCommKitBlePhy, SimpleCommKitBlePhy, SimpleCommKitBlePhyCodedOption,
+                    const Operation&) override { throw Failure(ErrorCodes::SimpleCommKitBleNotSupported); }
     std::vector<SimpleCommKitBleService> services(const Operation& op) override {
         requireConnected(op); const auto id=device(); auto objects=bus().objects(op);
         std::vector<SimpleCommKitBleService> result;

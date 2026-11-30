@@ -11,7 +11,7 @@ iPhone XR / iOS 18.7.9 两轮 IM948 公共接口测试通过，48 个完整传�
 已新增 Kotlin/JNI 原生实验后端：扫描、BluetoothGatt 连接/服务发现、特征/描述符读写、
 Notify/Indicate 订阅退订、MTU 和断连重连。CLS-AL00 / Android 12 复用原
 Im948ReadProbe.hpp 完成两轮 IM948 传感器会话，原参数恢复验证通过。
-新增只读 PHY 观测：API 26+ 可查询当前 tx/rx PHY 并接收更新回调，库不请求或修改 PHY。
+新增 PHY 观测与显式请求：Android（API 26+）可查询当前 tx/rx PHY、接收更新回调，并在显式调用时提交 1M/2M/Coded 偏好；请求为 advisory，其它平台报告 NotSupported。
 实际 Write Request/Indicate 数据及故障/其它版本仍待验收；详见 [BLE_ANDROID.md](BLE_ANDROID.md)。
 以下各阶段记录保留其当时的范围，本节更新其中“Android 尚未实施”的历史状态。
 
@@ -62,7 +62,7 @@ Python 扩展使用 `-DENABLE_SIMPLECOMMKITPYBIND=ON -DCMAKE_POSITION_INDEPENDEN
 - 单个实例的操作线程与回调线程分别串行；调用方不得在销毁完成后再调用该对象。已进入的同步操作持有共享状态，销毁会取消它们；回调中销毁不会等待自己。
 - 取消订阅删除对应回调并等待已进入的回调退出；排队的旧订阅事件有版本检查。所有异常在公共适配层映射一次错误；查询失败返回空/false/0。
 - GATT UUID 支持 16/32/128 位输入并规范为小写长格式；重复服务/特征/描述符 UUID 不能唯一解析时报告 AmbiguousIdentity。
-- PHY 为只读观测能力：Android（API 26+）可查询当前连接 tx/rx PHY 并在变化时回调；Apple 无公开 PHY API，Windows/Linux 无按连接接口，均报告 NotSupported 且查询返回 PHY_UNKNOWN。库不主动请求或修改 PHY，实际速率仍由系统栈协商。
+- PHY 默认只读：Android（API 26+）可查询当前连接 tx/rx PHY 并在变化时回调；Apple 无公开 PHY API，Windows/Linux 无按连接接口，均报告 NotSupported 且查询返回 PHY_UNKNOWN。显式调用 `peripheral_Request_Phy()` 时，Android 通过 `setPreferredPhy()` 提交偏好，返回 true 仅表示已提交，实际结果由回调或再次查询确认；控制器可以拒绝请求。公共枚举 Coded=4，Android 常量 Coded=3，映射由 Kotlin 桥接处理。未调用请求时库不改变链路 PHY，实际速率仍由系统栈协商。
 
 ## Linux 公共方法能力
 
@@ -84,6 +84,7 @@ Python 扩展使用 `-DENABLE_SIMPLECOMMKITPYBIND=ON -DCMAKE_POSITION_INDEPENDEN
 | peripheral_Get_Tx_Power | Device1 TxPower，属性可选 | 缺少属性 NotSupported；真机待验 |
 | peripheral_Get_Mtu | 未提供统一可靠的连接 MTU 查询 | NotSupported，返回 0；模拟验证 |
 | peripheral_Get_Phy | BlueZ D-Bus 无按连接 PHY 查询接口 | NotSupported，返回 PHY_UNKNOWN；假后端验证 |
+| peripheral_Request_Phy | BlueZ D-Bus 无按连接 PHY 请求接口 | NotSupported；假后端验证 |
 | peripheral_Connect / Disconnect / Is_Connected | Device1 Connect/Disconnect；等待 ServicesResolved | deadline/取消；模拟连接验证，真机待验 |
 | peripheral_Is_Connectable | Device1 无可靠通用只读连接能力字段 | NotSupported，false |
 | peripheral_Is_Paired / Unpair | Device1 Paired / Adapter1 RemoveDevice | 权限映射；解除配对还会移除 BlueZ 设备对象；真机待验 |
@@ -166,7 +167,7 @@ API 依据：[Watcher](https://learn.microsoft.com/en-us/uwp/api/windows.devices
 
 - 连接使用扫描缓存中的地址及 Public/Random 类型解析 BluetoothLEDevice，建立 GattSession，并通过 Uncached 服务发现触发连接。成功后发送 Connected；失败、取消或超时释放本库的连接对象、服务和订阅。
 - 断连释放 MaintainConnection、关闭会话、服务及设备，重复断连幂等。Windows 可能仍为其它应用保持物理连接；本库断连仅释放自身会话，不承诺强制断开其它进程的连接。
-- 查询支持连接状态、配对状态、MTU；支持枚举已配对/已连接设备及显式解除配对。公共接口没有主动配对方法，应用通过 Windows UI 完成配对。电源切换、通用 connectable、TX power 及按连接 PHY 查询仍为 NotSupported。
+- 查询支持连接状态、配对状态、MTU；支持枚举已配对/已连接设备及显式解除配对。公共接口没有主动配对方法，应用通过 Windows UI 完成配对。电源切换、通用 connectable、TX power 及按连接 PHY 查询/请求仍为 NotSupported。
 - 服务、特征、描述符发现采用 WinRT GATT API；支持 16/32/128 位 UUID 输入并规范化。相同 UUID 多实例无法唯一定位时返回 AmbiguousIdentity，缺失或非法 UUID 返回 InvalidArgument。
 - 特征及描述符读取返回原始字节；特征 Write Request / Command 分别映射 WriteWithResponse / WriteWithoutResponse，描述符写入使用 WriteValueAsync。特征能力不支持对应操作时返回 NotSupported。
 - Notify / Indicate 分别写入对应 CCCD 配置。取消订阅先撤销本地分发版本与事件令牌，再请求关闭远端 CCCD；公共层等待在途回调退出。远端关闭失败仍报告错误，本地不再分发该订阅。
@@ -220,7 +221,7 @@ CoreBluetooth / Foundation；不下载或链接 SimpleBLE。iOS 和 Mac Catalyst
 | Connect / Disconnect / Is_Connected / 连接事件 | 使用 CBCentralManager 连接、取消及 delegate；断连清空 GATT / 订阅。仅释放本库连接，不承诺断开其它应用。操作超时、取消或异步失败会撤销整个连接 delegate 域，隔离迟到事件；重试需重新连接 |
 | Is_Connectable / Get_Tx_Power | 来自最近扫描广播；未提供字段时 NotSupported，不伪造数值 |
 | Get_Mtu | NotSupported；maximumWriteValueLength 是写入长度上限，不能作为精确 ATT MTU |
-| Get_Phy | NotSupported；CoreBluetooth 不公开链路层 PHY，实际速率由系统协商 |
+| Get_Phy / Request_Phy | NotSupported；CoreBluetooth 不公开链路层 PHY，实际速率由系统协商 |
 | Services | 发现所有主服务、特征和描述符；UUID 规范化，保留广播中的服务数据和读、两类写入、Notify / Indicate 能力；断连缓存失效。服务变化报告 GattError 并撤销当前连接，调用方重新连接、发现和订阅 |
 | Read（特征） | 原始二进制；没有 Read 能力或当前正在通知时 NotSupported，避免共用 delegate 回调将通知误认为读响应 |
 | Read（描述符） | NSData 原始字节、NSString UTF-8；标准 2900 / 2902 / 2903 的 NSNumber 转为 16 位小端；无法无损转换的其它类型明确 NotSupported |
