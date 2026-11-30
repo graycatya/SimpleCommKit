@@ -19,6 +19,7 @@ out.mkdir(parents=True, exist_ok=True)
 tools = a.sdk / 'build-tools/37.0.0'
 android = a.sdk / 'platforms/android-35/android.jar'
 java = a.java_home / 'bin/java'
+suffix = '.exe' if os.name == 'nt' else ''
 
 def run(*args):
     subprocess.run([str(v) for v in args], cwd=root, check=True)
@@ -42,7 +43,7 @@ run(java, '-Dkotlin.home=' + str(a.kotlin_home), '-cp', a.kotlin_home / 'lib/*',
 run(java, '-cp', tools / 'lib/d8.jar', 'com.android.tools.r8.D8', '--min-api', '23',
     '--lib', android, '--output', out, activity, aar / 'classes.jar', stdlib)
 unsigned = out / 'unsigned.apk'
-run(tools / 'aapt.exe', 'package', '-f', '-M', source / 'AndroidManifest.xml',
+run(tools / ('aapt' + suffix), 'package', '-f', '-M', source / 'AndroidManifest.xml',
     '-I', android, '-F', unsigned)
 with zipfile.ZipFile(unsigned, 'a') as apk:
     apk.write(out / 'classes.dex', 'classes.dex')
@@ -52,7 +53,7 @@ with zipfile.ZipFile(unsigned, 'a') as apk:
                 apk.writestr('lib/' + name[4:], archive.read(name))
     apk.write(out / 'native/libBleProbe.so', 'lib/arm64-v8a/libBleProbe.so')
 aligned = out / 'aligned.apk'
-run(tools / 'zipalign.exe', '-f', '-p', '4', unsigned, aligned)
+run(tools / ('zipalign' + suffix), '-f', '-p', '4', unsigned, aligned)
 key = out / 'debug.jks'
 if not key.exists():
     run(a.java_home / 'bin/keytool', '-genkeypair', '-keystore', key, '-storepass', 'android',
