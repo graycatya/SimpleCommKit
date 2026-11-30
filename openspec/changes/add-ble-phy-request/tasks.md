@@ -24,7 +24,7 @@
 
 - [ ] 3.1 Apple、Windows、Linux 后端实现 `requestPhy` 并报告 NotSupported；
   验证：`-Wall -Wextra -Werror` 编译与 BlueZ/CoreBluetooth 模拟测试无回归。
-  - macOS 的 Apple 后端与主机测试已编译通过；Linux BlueZ 与 Windows 本机未构建，保留跨平台 CI 验收。
+  - macOS 的 Apple 后端与主机测试已编译通过；Linux BlueZ 已构建且 `ble_bluez_tests` 5/5 通过；Windows 本机未构建，保留跨平台 CI 验收。
 
 ## 4. 绑定、测试与文档
 

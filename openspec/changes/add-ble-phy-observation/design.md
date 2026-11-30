@@ -77,4 +77,4 @@ Apple 无公开 API，Windows/Linux 无按连接接口，加入请求接口会�
 
 ## Open Questions
 
-- 是否在取得真机证据后引入 `peripheral_Request_Phy()`，以及是否需要 Coded PHY 的 S2/S8 选项。
+- 无。显式请求已由后续变更 `add-ble-phy-request` 实现：新增 `peripheral_Request_Phy()` 与 Coded 的 NO_PREFERRED/S2/S8 选项，并在 Android 真机验证 2M→1M→2M。
