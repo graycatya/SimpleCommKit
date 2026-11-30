@@ -138,6 +138,10 @@ NotSupported。只有显式调用 `peripheral_Request_Phy(tx, rx, option)` 时�
 公共枚举为 1/2/4，Android 常量的 Coded 为 3，由 Kotlin 桥接互转；非 Coded 只能使用
 `PHY_CODED_NO_PREFERRED`，Coded 可使用 NO_PREFERRED/S2/S8。
 
+真机实测（2026-11-30，CLS-AL00 / Android 12）：连接后初始 PHY 为 2M（tx/rx），由
+系统栈自动协商；显式请求 1M 后复读为 1M，恢复 2M 后再次确认 2M。另一台设备
+AIPIN_00E9 请求 1M 被控制器忽略、链路保持 2M，符合请求为 advisory 的语义。
+
 每个连接有 token/generation；旧 GATT 回调、退订后的通知、已关闭对象事件均隔离。
 等待定期检查公共 Operation 的取消与 deadline；失败后关闭连接域，避免迟到回调被
 下一请求认作成功，需重新连接。shutdown 取消等待并释放 GATT，不强制关闭系统蓝牙。

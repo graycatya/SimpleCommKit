@@ -83,7 +83,7 @@ Python 扩展使用 `-DENABLE_SIMPLECOMMKITPYBIND=ON -DCMAKE_POSITION_INDEPENDEN
 | set_CurrentPeripheral | 选择已发现/枚举的设备，停止扫描，取消旧代次 | 不存在/歧义明确失败；假后端与模拟验证 |
 | peripheral_Get_Tx_Power | Device1 TxPower，属性可选 | 缺少属性 NotSupported；真机待验 |
 | peripheral_Get_Mtu | 未提供统一可靠的连接 MTU 查询 | NotSupported，返回 0；模拟验证 |
-| peripheral_Get_Phy | BlueZ D-Bus 无按连接 PHY 查询接口 | NotSupported，返回 PHY_UNKNOWN；假后端验证 |
+| peripheral_Get_Phy | BlueZ D-Bus 无按连接 PHY 查询接口 | NotSupported，返回 PHY_UNKNOWN；假后端与真机会话验证 |
 | peripheral_Request_Phy | BlueZ D-Bus 无按连接 PHY 请求接口 | NotSupported；假后端验证 |
 | peripheral_Connect / Disconnect / Is_Connected | Device1 Connect/Disconnect；等待 ServicesResolved | deadline/取消；模拟连接验证，真机待验 |
 | peripheral_Is_Connectable | Device1 无可靠通用只读连接能力字段 | NotSupported，false |
