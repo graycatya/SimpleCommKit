@@ -129,10 +129,14 @@ AE10 Write Request 未确认设备协议，沿用统一测试的显式 SKIP；�
 连接时请求 MTU 247，写入不自动分包，超出 MTU-3 报 InvalidArgument。
 Notify/Indicate 通过系统注册加 CCCD 写入确认；直接写 CCCD 返回 NotSupported。
 
-PHY 为只读观测：`peripheral_Can_Configure_Phy()` 在 Android 返回 true，
+PHY 默认只读：`peripheral_Can_Configure_Phy()` 在 Android 返回 true，
 `peripheral_Get_Phy()` 在 API 26+ 通过 `BluetoothGatt.readPhy()` 等待 `onPhyRead`
 返回当前 tx/rx PHY，`onPhyUpdate` 报告链路自发或系统协商后的变化；API 23–25 报
-NotSupported。库不调用 `setPreferredPhy()`，不会改变系统栈自动协商的结果。
+NotSupported。只有显式调用 `peripheral_Request_Phy(tx, rx, option)` 时才通过
+`BluetoothGatt.setPreferredPhy()` 提交 1M/2M/Coded 偏好。请求是 advisory：返回 true
+仅表示已提交，控制器可以拒绝，实际结果必须通过 `onPhyUpdate` 或再次 `Get_Phy()` 确认。
+公共枚举为 1/2/4，Android 常量的 Coded 为 3，由 Kotlin 桥接互转；非 Coded 只能使用
+`PHY_CODED_NO_PREFERRED`，Coded 可使用 NO_PREFERRED/S2/S8。
 
 每个连接有 token/generation；旧 GATT 回调、退订后的通知、已关闭对象事件均隔离。
 等待定期检查公共 Operation 的取消与 deadline；失败后关闭连接域，避免迟到回调被
@@ -146,3 +150,42 @@ TX power 和通用 connectable 查询仍 NotSupported。
 主机测试补充连接代次、退订/旧通知、服务变化断连及二进制数据检查。
 尚待验证实际 Write Request/描述符业务写入、Indicate 数据、蓝牙/权限故障、取消/超时真机
 竞态、后台/长时间稳定性、Android 23/33+ 实机及其它机型。
+
+## 测试 App 界面（2026-11-30）
+
+探针 App 已改为手动操作：先点“扫描设备”，在列表中点击目标设备，再点“测试 PHY”、
+“PHY 切换”或“测试 IM948”；“扫描回归”运行原两轮扫描和 20 次创建/销毁自检。
+测试期间保持屏幕点亮，Android 会限制熄屏扫描；结果同时显示在界面并追加到 App
+私有目录 `files/result.txt`。
+
+PHY-only 模式只需要任意可连接的 BLE 设备，不要求 IM948 服务：
+
+```bash
+adb shell am start -n org.simplecommkit.ble.probe/.MainActivity \
+  --es device_address 50:C0:F0:6D:84:5D --ez phy_only true --es phy_wait_seconds 5
+```
+
+“PHY 切换”会读取当前 PHY，请求另一个 PHY，等待 `onPhyUpdate` 并复读，最后恢复原值：
+
+```bash
+adb shell am start -n org.simplecommkit.ble.probe/.MainActivity \
+  --es device_address 50:C0:F0:6D:84:5D --ez phy_switch true --es phy_wait_seconds 5
+```
+
+2026-11-30 CLS-AL00 / Android 12 实测：连接 VOXAi_845D（50:C0:F0:6D:84:5D），MTU 247，
+`peripheral_Get_Phy()` 返回 tx=2M、rx=2M，5 秒后复读仍为 2M，`[ANDROID PHY PASS]`。
+“PHY 切换”多次请求中，部分尝试控制器保持 2M；最终复测观察到完整切换：
+
+```text
+[ANDROID PHY SWITCH] initial tx=2M rx=2M
+[ANDROID PHY REQUEST] 2M -> 1M submitted=1 error=0
+[ANDROID PHY UPDATE] tx=1M rx=1M
+[ANDROID PHY SWITCH] after request tx=1M rx=1M update_seen=1
+[ANDROID PHY UPDATE] tx=2M rx=2M
+[ANDROID PHY SWITCH] restore submitted=1 update_seen=1 final tx=2M rx=2M restored=1
+[ANDROID PHY SWITCH PASS] request accepted, switch_observed=1, original PHY restored=1
+```
+
+同一轮测试中另一台设备 AIPIN_00E9 请求 1M 后链路保持 2M，说明请求确为 advisory，
+控制器可能拒绝或延迟接受；重试可以成功。未调用 `peripheral_Request_Phy()` 时库不会调用
+`setPreferredPhy()`；2M 是系统蓝牙栈/外设自动协商的结果，不是 App 设置。
