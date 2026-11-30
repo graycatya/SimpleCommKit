@@ -126,6 +126,18 @@ class NativeBle(private val handle: Long) {
                 finish("mtu", null, code)
             }
         }
+        override fun onPhyRead(current: BluetoothGatt, txPhy: Int, rxPhy: Int, status: Int) {
+            synchronized(gattLock) {
+                if (gatt === current)
+                    finish("phy", null, status, byteArrayOf(txPhy.toByte(), rxPhy.toByte()))
+            }
+        }
+        override fun onPhyUpdate(current: BluetoothGatt, txPhy: Int, rxPhy: Int, status: Int) {
+            synchronized(gattLock) {
+                if (gatt === current && linked && status == BluetoothGatt.GATT_SUCCESS)
+                    nativeGattEvent(handle, token, 3, "", "", byteArrayOf(txPhy.toByte(), rxPhy.toByte()))
+            }
+        }
         @Deprecated("Legacy callback for Android <33")
         override fun onCharacteristicRead(current: BluetoothGatt, c: BluetoothGattCharacteristic, code: Int) {
             if (Build.VERSION.SDK_INT < 33) readResult(current, c, c.value ?: ByteArray(0), code)
@@ -193,6 +205,12 @@ class NativeBle(private val handle: Long) {
         val current = gatt ?: fail(23, "No GATT connection")
         if (!linked) fail(23, "GATT disconnected")
         if (action == 8) return@synchronized byteArrayOf(negotiatedMtu.toByte(), (negotiatedMtu shr 8).toByte())
+        if (action == 9) {
+            if (Build.VERSION.SDK_INT < 26) fail(15, "PHY query requires API 26")
+            begin("phy")
+            if (!current.readPhy()) fail(21, "readPhy rejected")
+            return@synchronized await(end)
+        }
         if (action == 3) {
             begin("services")
             if (!current.discoverServices()) fail(21, "discoverServices rejected")

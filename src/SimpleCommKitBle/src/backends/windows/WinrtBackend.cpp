@@ -433,6 +433,7 @@ public:
     uint16_t mtu(const Operation& op) override {
         return native([&] { requireConnected(op); return session.MaxPduSize(); });
     }
+    SimpleCommKitBlePhyInfo phyInfo(const Operation& op) override { unsupported(op); }
     std::vector<SimpleCommKitBleService> services(const Operation& op) override {
         return native([&] {
             refreshServices(op); std::vector<SimpleCommKitBleService> out;

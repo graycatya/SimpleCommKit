@@ -172,7 +172,7 @@ Peripheral peripheral(const std::string& id, const Props& props) {
 class BluezBackend final : public IBleCentralBackend {
 public:
     ~BluezBackend() override { shutdown(); }
-    Capabilities capabilities() const override { return {true,true,true,true,false,true,true}; }
+    Capabilities capabilities() const override { return {true,true,true,true,false,true,true,false}; }
     void setEventSink(EventSink sink) override { std::lock_guard<std::mutex> lock(mutex_); sink_ = std::move(sink); }
     void shutdown() noexcept override {
         stopping_->store(true);
@@ -291,6 +291,7 @@ public:
         return get<int16_t>(props,"TxPower");
     }
     uint16_t mtu(const Operation&) override { throw Failure(ErrorCodes::SimpleCommKitBleNotSupported); }
+    SimpleCommKitBlePhyInfo phyInfo(const Operation&) override { throw Failure(ErrorCodes::SimpleCommKitBleNotSupported); }
     std::vector<SimpleCommKitBleService> services(const Operation& op) override {
         requireConnected(op); const auto id=device(); auto objects=bus().objects(op);
         std::vector<SimpleCommKitBleService> result;

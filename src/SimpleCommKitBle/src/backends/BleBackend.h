@@ -35,6 +35,7 @@ struct Capabilities {
     bool mtu = false;
     bool tx_power = false;
     bool multiple_adapters = false;
+    bool phy = false;
 };
 struct Adapter {
     std::string id; // Stable native key; never a display name.
@@ -46,7 +47,7 @@ struct Peripheral {
     SimpleCommKitBlePeripheral value{};
 };
 enum class EventType { PowerOn, PowerOff, ScanStarted, ScanStopped, Advertisement,
-                       Connected, Disconnected, Notification, Error };
+                       Connected, Disconnected, Notification, PhyUpdated, Error };
 struct Event {
     explicit Event(EventType type, uint64_t generation = 0) : type(type), generation(generation) {}
     EventType type;
@@ -54,6 +55,7 @@ struct Event {
     Peripheral peripheral;
     std::string service, characteristic;
     std::vector<uint8_t> data;
+    SimpleCommKitBlePhyInfo phy{};
     ErrorCode error = ErrorCodes::SimpleCommKitBleSuccess;
     uint64_t subscriptionRevision = 0;
 };
@@ -90,6 +92,8 @@ public:
     virtual void unpair(const Operation&) = 0;
     virtual int16_t txPower(const Operation&) = 0;
     virtual uint16_t mtu(const Operation&) = 0;
+    // Link-layer PHY of the current connection; PHY_UNKNOWN when unavailable.
+    virtual SimpleCommKitBlePhyInfo phyInfo(const Operation&) = 0;
     virtual std::vector<SimpleCommKitBleService> services(const Operation&) = 0;
     // Empty descriptor selects a characteristic. UUID ambiguity must fail.
     virtual std::vector<uint8_t> read(const std::string& service,

@@ -25,6 +25,20 @@ enum SimpleCommKitBlePeripheralAddressType : int32_t {
     UNSPECIFIED = 2
 };
 
+// Link-layer PHY of an established connection. PHY_UNKNOWN (0) means the
+// backend cannot report it, which is the case on Apple platforms.
+enum SimpleCommKitBlePhy : int32_t {
+    PHY_UNKNOWN = 0,
+    PHY_LE_1M = 1,
+    PHY_LE_2M = 2,
+    PHY_LE_CODED = 4
+};
+
+struct SimpleCommKitBlePhyInfo {
+    SimpleCommKitBlePhy tx_phy = PHY_UNKNOWN;
+    SimpleCommKitBlePhy rx_phy = PHY_UNKNOWN;
+};
+
 struct SimpleCommKitBlePeripheral {
     std::string identifier;
     std::string address;
@@ -85,6 +99,13 @@ public:
     void set_CurrentPeripheral(const SimpleCommKitBlePeripheral& peripheral);
     int16_t peripheral_Get_Tx_Power();
     uint16_t peripheral_Get_Mtu();
+
+    // PHY is observational only: the library never changes it. Android returns
+    // the real link-layer PHY; other backends report false/PHY_UNKNOWN and
+    // raise SimpleCommKitBleNotSupported through set_Callback_Error.
+    bool peripheral_Can_Configure_Phy();
+    SimpleCommKitBlePhyInfo peripheral_Get_Phy();
+    void peripheral_Set_Callback_On_Phy_Updated(std::function<void(SimpleCommKitBlePhyInfo)> on_phy_updated);
 
     void peripheral_Connect();
     void peripheral_Disconnect();

@@ -16,6 +16,7 @@ struct CentralState : std::enable_shared_from_this<CentralState> {
     std::map<std::string, Peripheral> discovered;
     std::map<EventType, std::function<void()>> callbacks;
     std::function<void(SimpleCommKitBlePeripheral)> found, updated;
+    std::function<void(SimpleCommKitBlePhyInfo)> phyUpdated;
     std::function<void(ErrorCode)> error;
     struct Subscription { uint64_t revision; std::function<void(std::vector<uint8_t>)> callback; };
     uint64_t revision = 0, requestedDisconnectGeneration = 0;
@@ -47,12 +48,14 @@ struct CentralState : std::enable_shared_from_this<CentralState> {
         generation.close();
         decltype(callbacks) discardedCallbacks;
         decltype(found) discardedFound, discardedUpdated;
+        decltype(phyUpdated) discardedPhyUpdated;
         decltype(error) discardedError;
         SubscriptionMap discardedSubscriptions;
         {
             std::lock_guard<std::mutex> lock(mutex);
             closing = true; callbacks.swap(discardedCallbacks);
-            found.swap(discardedFound);updated.swap(discardedUpdated);error.swap(discardedError);
+            found.swap(discardedFound);updated.swap(discardedUpdated);
+            phyUpdated.swap(discardedPhyUpdated);error.swap(discardedError);
             subscriptions.swap(discardedSubscriptions);
         }
         backend->setEventSink({});
@@ -94,11 +97,12 @@ struct CentralState : std::enable_shared_from_this<CentralState> {
         std::function<void()> callback;
         std::function<void(SimpleCommKitBlePeripheral)> advertisement;
         std::function<void(std::vector<uint8_t>)> notification;
+        std::function<void(SimpleCommKitBlePhyInfo)> phy;
         std::function<void(ErrorCode)> onError;
         SubscriptionMap discardedSubscriptions;
         {
             std::lock_guard<std::mutex> lock(mutex);
-            if(closing || ((e.type==EventType::Connected || e.type==EventType::Disconnected || e.type==EventType::Notification || e.type==EventType::Advertisement) && !generation.accepts(e.generation)))return;
+            if(closing || ((e.type==EventType::Connected || e.type==EventType::Disconnected || e.type==EventType::Notification || e.type==EventType::Advertisement || e.type==EventType::PhyUpdated) && !generation.accepts(e.generation)))return;
             if(e.type==EventType::Advertisement) {
                 if(!scanActive)return;
                 const bool exists=discovered.count(e.peripheral.id);
@@ -107,7 +111,8 @@ struct CentralState : std::enable_shared_from_this<CentralState> {
                 auto it=subscriptions.find({e.service,e.characteristic});
                 if(it==subscriptions.end() || it->second.revision!=e.subscriptionRevision)return;
                 notification=it->second.callback;
-            } else if(e.type==EventType::Error) onError=error;
+            } else if(e.type==EventType::PhyUpdated) phy=phyUpdated;
+            else if(e.type==EventType::Error) onError=error;
             else {
                 if(e.type==EventType::ScanStarted) {if(scanActive)return;scanActive=true;}
                 if(e.type==EventType::ScanStopped) {if(!scanActive)return;scanActive=false;}
@@ -122,6 +127,7 @@ struct CentralState : std::enable_shared_from_this<CentralState> {
         }
         if(advertisement) advertisement(e.peripheral.value);
         else if(notification) notification(std::move(e.data));
+        else if(phy) phy(e.phy);
         else if(onError) onError(e.error);
         else if(callback) callback();
     }
@@ -225,10 +231,17 @@ void SimpleCommKitBleCentral::set_CurrentPeripheral(const SimpleCommKitBlePeriph
 type SimpleCommKitBleCentral::method(){auto s=d_ptr->state;return s->call([](auto& b,const auto& o){return b.backend(o);},true);}
 QUERY(peripheral_Get_Tx_Power,txPower,int16_t)
 QUERY(peripheral_Get_Mtu,mtu,uint16_t)
+QUERY(peripheral_Get_Phy,phyInfo,SimpleCommKitBlePhyInfo)
 QUERY(peripheral_Is_Connected,connected,bool)
 QUERY(peripheral_Is_Connectable,connectable,bool)
 QUERY(peripheral_Is_Paired,paired,bool)
 #undef QUERY
+bool SimpleCommKitBleCentral::peripheral_Can_Configure_Phy(){
+    auto s=d_ptr->state;return s->call([](auto& b,const auto&){return b.capabilities().phy;},true);
+}
+void SimpleCommKitBleCentral::peripheral_Set_Callback_On_Phy_Updated(std::function<void(SimpleCommKitBlePhyInfo)> callback){
+    auto s=d_ptr->state;std::lock_guard<std::mutex> lock(s->mutex);s->phyUpdated.swap(callback);
+}
 void SimpleCommKitBleCentral::peripheral_Connect(){
     auto s=d_ptr->state;
     if(s->events.isCurrent()){s->report(ErrorCodes::SimpleCommKitBleReentrantOperation);return;}

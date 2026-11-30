@@ -129,6 +129,11 @@ AE10 Write Request 未确认设备协议，沿用统一测试的显式 SKIP；�
 连接时请求 MTU 247，写入不自动分包，超出 MTU-3 报 InvalidArgument。
 Notify/Indicate 通过系统注册加 CCCD 写入确认；直接写 CCCD 返回 NotSupported。
 
+PHY 为只读观测：`peripheral_Can_Configure_Phy()` 在 Android 返回 true，
+`peripheral_Get_Phy()` 在 API 26+ 通过 `BluetoothGatt.readPhy()` 等待 `onPhyRead`
+返回当前 tx/rx PHY，`onPhyUpdate` 报告链路自发或系统协商后的变化；API 23–25 报
+NotSupported。库不调用 `setPreferredPhy()`，不会改变系统栈自动协商的结果。
+
 每个连接有 token/generation；旧 GATT 回调、退订后的通知、已关闭对象事件均隔离。
 等待定期检查公共 Operation 的取消与 deadline；失败后关闭连接域，避免迟到回调被
 下一请求认作成功，需重新连接。shutdown 取消等待并释放 GATT，不强制关闭系统蓝牙。

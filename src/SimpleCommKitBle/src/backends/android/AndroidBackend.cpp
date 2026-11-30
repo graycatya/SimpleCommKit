@@ -142,7 +142,7 @@ public:
         handle = ++nextHandle; registry.emplace(handle, state);
     }
     ~AndroidBackend() override { shutdown(); }
-    Capabilities capabilities() const override { Capabilities c; c.mtu = true; return c; }
+    Capabilities capabilities() const override { Capabilities c; c.mtu = true; c.phy = true; return c; }
     void setEventSink(EventSink sink) override {
         std::lock_guard<std::mutex> lock(state->mutex); state->sink = std::move(sink);
     }
@@ -255,6 +255,11 @@ public:
         requirePeripheral(op); auto bytes = transact(8, "", "", "", {}, 0, op);
         if (bytes.size() != 2) throw Failure(ErrorCodes::SimpleCommKitBleGattError);
         return uint16_t(bytes[0]) | (uint16_t(bytes[1]) << 8);
+    }
+    SimpleCommKitBlePhyInfo phyInfo(const Operation& op) override {
+        requirePeripheral(op); auto bytes = transact(9, "", "", "", {}, 0, op);
+        if (bytes.size() != 2) throw Failure(ErrorCodes::SimpleCommKitBleGattError);
+        return {static_cast<SimpleCommKitBlePhy>(bytes[0]), static_cast<SimpleCommKitBlePhy>(bytes[1])};
     }
     std::vector<SimpleCommKitBleService> services(const Operation& op) override {
         requirePeripheral(op); auto bytes = transact(3, "", "", "", {}, 0, op);

@@ -40,6 +40,10 @@ void facade(){
     central.adapter_Scan_For(-1);until([&]{return error==ErrorCodes::SimpleCommKitBleInvalidArgument;});
     central.set_CurrentPeripheral(p.value);CHECK(central.peripheral_Is_Connectable());central.peripheral_Connect();
     CHECK(central.peripheral_Is_Connected());CHECK(central.peripheral_Get_Tx_Power()==-7);CHECK(central.peripheral_Get_Mtu()==247);
+    CHECK(central.peripheral_Can_Configure_Phy());CHECK(central.peripheral_Get_Phy().tx_phy==PHY_LE_1M);CHECK(central.peripheral_Get_Phy().rx_phy==PHY_LE_2M);
+    std::atomic<int> phyUpdated{0};central.peripheral_Set_Callback_On_Phy_Updated([&](SimpleCommKitBlePhyInfo info){CHECK(info.tx_phy==PHY_LE_2M);++phyUpdated;});
+    Event phyEvent{EventType::PhyUpdated,control->generation.load()};phyEvent.phy.tx_phy=PHY_LE_2M;phyEvent.phy.rx_phy=PHY_LE_2M;
+    control->emit(phyEvent);until([&]{return phyUpdated==1;});
     CHECK(central.peripheral_Read("180d","2a37")==std::vector<uint8_t>({0,1,255}));
     central.peripheral_Notify("180d","2a37",[&](auto data){CHECK(data==std::vector<uint8_t>({255,0}));++notifications;});
     Event notification{EventType::Notification,control->generation.load()};notification.service=canonicalUuid("180d");notification.characteristic=canonicalUuid("2a37");notification.data={255,0};

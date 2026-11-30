@@ -35,7 +35,7 @@ struct BleCentralDeleter {
 
 
 // ============================================================================
-// PeripheralAddressType enum
+// PeripheralAddressType / Phy enums
 // ============================================================================
 void wrap_enums(py::module& m) {
     py::enum_<SimpleCommKitBlePeripheralAddressType>(m, "PeripheralAddressType",
@@ -44,6 +44,28 @@ void wrap_enums(py::module& m) {
         .value("RANDOM", SimpleCommKitBlePeripheralAddressType::RANDOM)
         .value("UNSPECIFIED", SimpleCommKitBlePeripheralAddressType::UNSPECIFIED)
         .export_values();
+    py::enum_<SimpleCommKitBlePhy>(m, "Phy",
+        "Link-layer PHY enumeration. UNKNOWN means the backend cannot report it.")
+        .value("PHY_UNKNOWN", SimpleCommKitBlePhy::PHY_UNKNOWN)
+        .value("PHY_LE_1M", SimpleCommKitBlePhy::PHY_LE_1M)
+        .value("PHY_LE_2M", SimpleCommKitBlePhy::PHY_LE_2M)
+        .value("PHY_LE_CODED", SimpleCommKitBlePhy::PHY_LE_CODED)
+        .export_values();
+}
+
+// ============================================================================
+// PhyInfo struct
+// ============================================================================
+void wrap_phy_info_struct(py::module& m) {
+    py::class_<SimpleCommKitBlePhyInfo>(m, "PhyInfo",
+        "Link-layer PHY of the current connection.")
+        .def(py::init<>())
+        .def_readwrite("tx_phy", &SimpleCommKitBlePhyInfo::tx_phy, "TX PHY")
+        .def_readwrite("rx_phy", &SimpleCommKitBlePhyInfo::rx_phy, "RX PHY")
+        .def("__repr__", [](const SimpleCommKitBlePhyInfo& p) {
+            return "<PhyInfo tx=" + std::to_string(static_cast<int>(p.tx_phy)) +
+                   " rx=" + std::to_string(static_cast<int>(p.rx_phy)) + ">";
+        });
 }
 
 // ============================================================================
@@ -292,6 +314,24 @@ void wrap_ble_central(py::module& m) {
         .def("peripheral_get_mtu", &SimpleCommKitBleCentral::peripheral_Get_Mtu,
             py::call_guard<py::gil_scoped_release>(),
             "Get the negotiated MTU of the current peripheral.")
+        .def("peripheral_can_configure_phy", &SimpleCommKitBleCentral::peripheral_Can_Configure_Phy,
+            py::call_guard<py::gil_scoped_release>(),
+            "Whether the current backend can report the link-layer PHY.")
+        .def("peripheral_get_phy", &SimpleCommKitBleCentral::peripheral_Get_Phy,
+            py::call_guard<py::gil_scoped_release>(),
+            "Get the current link-layer PHY (observation only).")
+        .def("peripheral_set_callback_on_phy_updated",
+            [](SimpleCommKitBleCentral& self, py::function callback) {
+                self.peripheral_Set_Callback_On_Phy_Updated(
+                    [callback = holdCallback(std::move(callback))](SimpleCommKitBlePhyInfo info) {
+                        py::gil_scoped_acquire gil;
+                        (*callback)(info.tx_phy, info.rx_phy);
+                    });
+            },
+            py::arg("callback"),
+            py::keep_alive<1, 2>(),
+            "Set callback invoked when the link-layer PHY changes. "
+            "Callback receives (tx_phy, rx_phy).")
 
         // --- Connection ---
         .def("peripheral_connect", &SimpleCommKitBleCentral::peripheral_Connect,
@@ -477,6 +517,7 @@ PYBIND11_MODULE(_SimpleCommKitPyBle, m) {
 
     // Wrap types
     wrap_enums(m);
+    wrap_phy_info_struct(m);
     wrap_adapter_struct(m);
     wrap_peripheral_struct(m);
     wrap_characteristic_struct(m);

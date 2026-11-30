@@ -39,6 +39,11 @@ struct State {
         } else if (type == 1 && linked && subscriptions.count({service, characteristic})) {
             Event e(EventType::Notification, linkGeneration);
             e.service = service; e.characteristic = characteristic; e.data = std::move(data); emit(std::move(e));
+        } else if (type == 3 && linked && data.size() == 2) {
+            Event e(EventType::PhyUpdated, linkGeneration);
+            e.phy.tx_phy = static_cast<SimpleCommKitBlePhy>(data[0]);
+            e.phy.rx_phy = static_cast<SimpleCommKitBlePhy>(data[1]);
+            emit(std::move(e));
         }
     }
 };
