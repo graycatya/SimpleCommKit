@@ -1,11 +1,16 @@
 #pragma once
 
 // libhv includes <windows.h> on Windows; keep its min/max macros from breaking
-// std::max in this translation unit.
+// std::max in this translation unit. winsock2.h must come before windows.h.
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
+#include <netdb.h>
+#include <sys/socket.h>
 #endif
 
 #include "SimpleCommKitHttp.h"
@@ -16,6 +21,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <chrono>
 #include <string>
 
@@ -31,9 +37,62 @@ inline int timeoutSeconds(int timeout_ms) {
     return std::max(1, (timeout_ms + 999) / 1000);
 }
 
-inline ErrorCode mapError(int ret) {
+// libhv reports connection-phase failures as negative values (negative errno
+// or NABS(libhv error)), which cannot be distinguished from a generic request
+// failure without a lookup. Resolve the connect target first so DNS failures
+// are reported as ResolveError; the remaining negative values are connect or
+// TLS handshake failures.
+inline bool resolveHost(const std::string& host, int port) {
+    std::string name = host;
+    if (name.size() > 1 && name.front() == '[' && name.back() == ']')
+        name = name.substr(1, name.size() - 2);
+    if (name.empty()) return false;
+#ifdef _WIN32
+    static const int winsock = [] {
+        WSADATA data{};
+        return WSAStartup(MAKEWORD(2, 2), &data);
+    }();
+    if (winsock != 0) return false;
+#endif
+    addrinfo hints{};
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    const std::string service = std::to_string(port > 0 ? port : 80);
+    addrinfo* result = nullptr;
+    const int rc = getaddrinfo(name.c_str(), service.c_str(), &hints, &result);
+    if (result) freeaddrinfo(result);
+    return rc == 0;
+}
+
+inline ErrorCode mapError(int ret, bool https) {
+    if (ret < 0) {
+        const int code = -ret;
+        switch (code) {
+        case ERR_SSL:
+        case ERR_NEW_SSL_CTX:
+        case ERR_NEW_SSL:
+        case ERR_SSL_HANDSHAKE:
+            return ErrorCodes::SimpleCommKitHttpTlsError;
+        default: break;
+        }
+        // libhv returns NABS(SSL_get_error()); OpenSSL reports 1..5
+        // (SSL_ERROR_SSL .. SSL_ERROR_SYSCALL) for a failed handshake.
+        if (https && code >= 1 && code <= 5)
+            return ErrorCodes::SimpleCommKitHttpTlsError;
+#ifdef _WIN32
+        if (code == WSAETIMEDOUT) return ErrorCodes::SimpleCommKitHttpTimeout;
+        if (code == WSAECONNREFUSED || code == WSAEHOSTUNREACH ||
+            code == WSAENETUNREACH || code == WSAENETDOWN)
+            return ErrorCodes::SimpleCommKitHttpConnectError;
+#else
+        if (code == ETIMEDOUT) return ErrorCodes::SimpleCommKitHttpTimeout;
+        if (code == ECONNREFUSED || code == EHOSTUNREACH ||
+            code == ENETUNREACH || code == ENETDOWN)
+            return ErrorCodes::SimpleCommKitHttpConnectError;
+#endif
+        return ErrorCodes::SimpleCommKitHttpConnectError;
+    }
     switch (ret) {
-    case ERR_CONNECT: return ErrorCodes::SimpleCommKitHttpConnectError;
     case ERR_SSL:
     case ERR_NEW_SSL_CTX:
     case ERR_NEW_SSL:

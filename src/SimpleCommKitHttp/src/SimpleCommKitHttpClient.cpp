@@ -180,6 +180,16 @@ private:
             tlsSetting = tls;
         }
 
+        std::string proxyHost;
+        int proxyPort = 0;
+        bool proxyHttps = false;
+        if (!proxy.empty() &&
+            !HttpDetail::parseProxy(proxy, proxyHost, proxyPort, proxyHttps)) {
+            error = ErrorCodes::SimpleCommKitHttpInvalidArgument;
+            return false;
+        }
+        (void)proxyHttps;
+
         while (true) {
             if (cancelled.load()) {
                 error = ErrorCodes::SimpleCommKitHttpCancelled;
@@ -192,6 +202,12 @@ private:
             outgoing.ParseUrl();
             if (outgoing.host.empty()) {
                 error = ErrorCodes::SimpleCommKitHttpInvalidArgument;
+                return false;
+            }
+            const std::string& connectHost = proxy.empty() ? outgoing.host : proxyHost;
+            const int connectPort = proxy.empty() ? outgoing.port : proxyPort;
+            if (!HttpDetail::resolveHost(connectHost, connectPort)) {
+                error = ErrorCodes::SimpleCommKitHttpResolveError;
                 return false;
             }
             outgoing.timeout = static_cast<uint16_t>(HttpDetail::timeoutSeconds(request.timeout_ms));
@@ -227,21 +243,9 @@ private:
             }
             http_client_set_timeout(client, outgoing.timeout);
 
-            std::string proxyHost;
-            int proxyPort = 0;
-            bool proxyHttps = false;
-            if (!proxy.empty() && HttpDetail::parseProxy(proxy, proxyHost, proxyPort, proxyHttps)) {
+            if (!proxy.empty()) {
                 http_client_set_http_proxy(client, proxyHost.c_str(), proxyPort);
                 http_client_set_https_proxy(client, proxyHost.c_str(), proxyPort);
-                (void)proxyHttps;
-            } else if (!proxy.empty()) {
-                {
-                    std::lock_guard<std::mutex> lock(clientMutex);
-                    if (this->client == client) this->client = nullptr;
-                }
-                http_client_del(client);
-                error = ErrorCodes::SimpleCommKitHttpInvalidArgument;
-                return false;
             }
 
             if (outgoing.IsHttps()) {
@@ -286,7 +290,7 @@ private:
                 return false;
             }
             if (result != 0) {
-                error = HttpDetail::mapError(result);
+                error = HttpDetail::mapError(result, outgoing.IsHttps());
                 return false;
             }
             if (chunk && !sink.suppress && !sink.lastSent) sink.emit(nullptr, 0, true);

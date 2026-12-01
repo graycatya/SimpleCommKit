@@ -13,9 +13,12 @@
 
 - [x] 2.1 实现同步 `request/get/post`，映射方法、URL、头部、body 与响应；
   验证：本机 HTTP 测试 GET/POST 通过。
-- [ ] 2.2 实现 TLS、代理、代理排除、超时；验证：HTTPS 请求与不可达代理错误映射。
-  - 2026-12-01 自签证书 HTTPS 在 OpenSSL 构建下握手、证书校验与请求通过；
-  - 非法代理参数返回 InvalidArgument；真实代理服务器联调尚未执行。
+- [x] 2.2 实现 TLS、代理、代理排除、超时；验证：HTTPS 请求与不可达代理错误映射。
+  - 2026-12-01 自签证书 HTTPS 在 OpenSSL 构建下握手、证书校验与请求通过；Windows 亦通过；
+  - 非法代理参数返回 InvalidArgument；2026-12-01 Windows 用本地最小代理完成真实 HTTP 转发验证；
+  - 2026-12-01 错误映射细分：请求前解析连接目标，解析失败 ResolveError、连接拒绝 ConnectError、
+    连接超时 Timeout、握手/证书校验 TlsError；C++ `tests/http` 与 PyHttp 冒烟均验证。
+  - 代理排除沿用 libhv 对 `127.0.0.1`/`localhost` 的直连行为，已记录；HTTPS CONNECT 代理未验证。
 - [x] 2.3 实现有限次重定向与相对 Location 解析；验证：302 跟随、循环超过上限报
   RedirectError，`follow_redirects=false` 返回原始 302。
 - [x] 2.4 实现 `OnChunk` 流式接收与分块传输；验证：分块响应逐块到达，`last=true` 只出现一次，
@@ -54,4 +57,8 @@
   `SimpleCommKitHttpCommon_p.h` 的 `std::max` 冲突（C2589/C2059/C2062）；在包含 libhv 头前定义 `NOMINMAX`。
 - [x] HTTP + 测试 + 示例构建通过，`ctest` 1/1；示例 GET/POST/重定向/chunked/超时/异步/stop 全部符合预期。
 - [x] `_SimpleCommKitPyHttp` Windows 扩展构建通过，回环冒烟 GET/POST/chunked/404 通过。
-- [ ] Windows HTTPS/TLS（需 OpenSSL）、真实代理与代理排除、共享库构建、最低 Windows 10 2004 及 libhv 许可核验。
+- [x] Windows HTTPS：OpenSSL 3.0.12 构建，自签证书 PyHttp 回环 200；`verify_peer=True` 正确拒绝自签证书。
+- [x] Windows 共享库构建：`SimpleCommKitHttp.dll`/`SimpleCommKitUtil.dll` 与测试、示例同目录，`ctest` 1/1 且示例正常。
+- [x] Windows 真实代理：本地最小 HTTP 代理验证 `request.proxy` 实际转发；记录 libhv 对 127.0.0.1/localhost 的直连旁路。
+- [x] 连接/TLS 错误细分：`ResolveError`/`ConnectError`/`Timeout`/`TlsError` 已实现并由 C++ 与 PyHttp 测试覆盖。
+- [ ] HTTPS CONNECT 代理、最低 Windows 10 2004、Linux 完整构建及 libhv 许可核验。

@@ -121,6 +121,20 @@ void run() {
     CHECK(!client.request(invalid, response));
     CHECK(error.load() == ErrorCodes::SimpleCommKitHttpInvalidArgument);
 
+    error.store(0);
+    SimpleCommKitHttpRequest refused;
+    refused.url = "http://127.0.0.1:1/hello";
+    refused.timeout_ms = 2000;
+    CHECK(!client.request(refused, response));
+    CHECK(error.load() == ErrorCodes::SimpleCommKitHttpConnectError);
+
+    error.store(0);
+    SimpleCommKitHttpRequest unresolved;
+    unresolved.url = "http://simplecommkit.invalid/";
+    unresolved.timeout_ms = 2000;
+    CHECK(!client.request(unresolved, response));
+    CHECK(error.load() == ErrorCodes::SimpleCommKitHttpResolveError);
+
     std::atomic<bool> asyncDone{false};
     std::atomic<int> asyncStatus{0};
     SimpleCommKitHttpClient asyncClient;
@@ -168,6 +182,15 @@ void run() {
             CHECK(tlsClient.get("https://127.0.0.1:18083/hello", response));
             CHECK(response.status_code == 200);
             CHECK(text(response.body) == "hello");
+
+            std::atomic<ErrorCode> tlsError{0};
+            SimpleCommKitHttpClient strictClient;
+            strictClient.setCallback_OnError([&tlsError](ErrorCode code) { tlsError.store(code); });
+            SimpleCommKitHttpTlsSetting strictSetting;
+            strictSetting.verify_peer = true;
+            strictClient.setTls(strictSetting);
+            CHECK(!strictClient.get("https://127.0.0.1:18083/hello", response));
+            CHECK(tlsError.load() == ErrorCodes::SimpleCommKitHttpTlsError);
             tlsServer.stop();
         }
     }

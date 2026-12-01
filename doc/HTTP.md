@@ -112,13 +112,22 @@ server.start(8443);
 ConnectError、Timeout、Cancelled、RequestError、ResponseError、TlsError、
 ServerStartError、ServerStopError、NotSupported、RedirectError 和 Busy。
 
+### 错误码映射
+
+- 目标或代理主机名无法解析 → `SimpleCommKitHttpResolveError`（请求前先解析连接目标）。
+- 连接被拒绝、主机/网络不可达 → `SimpleCommKitHttpConnectError`；连接超时 → `Timeout`。
+- HTTPS 握手或证书校验失败 → `SimpleCommKitHttpTlsError`；未编译 TLS 后端时 → `NotSupported`。
+- 参数、代理 URL 或 URL 格式错误 → `InvalidArgument`；重定向超限 → `RedirectError`。
+- 响应解析/状态异常 → `ResponseError`；其它请求阶段失败 → `RequestError`。
+
 ## 限制
 
 - 只支持 HTTP/1.1，不支持 HTTP/2、HTTP/3、WebSocket 升级和缓存。
 - 响应头部使用 map，重复头部会被合并；需要重复头部的场景尚未支持。
 - 超时由 libhv 按秒处理，毫秒参数向上取整。
 - 取消通过关闭底层连接实现，DNS/TLS 握手阶段可能延迟感知。
-- 代理实现基于 libhv；当前只验证了非法代理参数，真实代理服务器联调待补。
+- 代理实现基于 libhv：请求主机恰为 `127.0.0.1` 或 `localhost` 时 libhv 强制直连（本机回环联调可用
+  `localhost.` 等别名绕过）；HTTPS 经代理的 CONNECT 流程尚未验证。
 - 未实现 multipart 构造、cookie jar、自动认证和压缩。
 - libhv 的 CMake 会把 TLS 配置写入源码树 `3rdparty/libhv/hconfig.h`。切换
   `WITH_SIMPLECOMMKIT_OPENSSL` 后，其它旧构建目录可能因配置不一致需要重新配置。
@@ -138,5 +147,15 @@ Visual Studio 17 2022 生成器、x64 Release。
   错误回调报告 `SimpleCommKitHttpTimeout`；异步请求收到 200；`server.stop()` 正常。
 - `build/win64-http-py`：`_SimpleCommKitPyHttp.cp312-win_amd64.pyd` 构建通过；回环冒烟覆盖
   GET/POST/chunked（最后一帧为空且 `last=true` 仅一次）/404，全部通过。
-- 未验证：Windows 下 HTTPS（未启用 OpenSSL）、真实代理与代理排除、共享库构建
-  （`SIMPLECOMMKIT_BUILD_SHARED_LIBS=ON`）、最低 Windows 10 2004 以及 libhv 分发许可核验。
+- HTTPS（OpenSSL 3.0.12，Qt `OpenSSLv3/Win_x64`）：`build/win64-http-tls` 以
+  `-DWITH_SIMPLECOMMKIT_OPENSSL=ON` 构建，测试与 PyHttp 通过。PyHttp 以自签证书起 HTTPS 服务，
+  客户端默认配置返回 `200 secure`；`enable_tls(True)` 会拒绝该自签证书并报 `SimpleCommKitHttpTlsError`。
+- 共享库：`build/win64-http-shared` 使用 `SIMPLECOMMKIT_BUILD_SHARED_LIBS=ON` 构建出
+  `SimpleCommKitHttp.dll`、`SimpleCommKitUtil.dll`、`hv.dll`，测试与示例同在 `bin/Release`，
+  无需修改 `PATH`，`ctest` 1/1 通过且示例退出码 0。
+- 代理：用本地最小 HTTP 代理（`build/win64-http-py/proxy_smoke.py`）验证真实转发，
+  `request.proxy` 命中代理 1 次并返回预期响应。由于 libhv 对 `127.0.0.1`/`localhost` 强制直连，
+  联调使用 `localhost.` 作为目标主机。
+- 错误映射：连接拒绝 → `ConnectError`、未知域名 → `ResolveError`、自签证书校验失败 → `TlsError`，
+  由 C++ `tests/http`（含 TLS 用例）与 PyHttp 冒烟共同覆盖。
+- 未验证：HTTPS 经代理的 CONNECT、最低 Windows 10 2004、Linux 完整构建以及 libhv 分发许可核验。
