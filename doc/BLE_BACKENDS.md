@@ -62,6 +62,37 @@ Python 扩展使用 `-DENABLE_SIMPLECOMMKITPYBIND=ON -DCMAKE_POSITION_INDEPENDEN
 - 静态 `Bluetooth_Enabled()` 没有实例错误回调，失败返回 false；需诊断时使用实例方法与错误回调。
 - 单个实例的操作线程与回调线程分别串行；调用方不得在销毁完成后再调用该对象。已进入的同步操作持有共享状态，销毁会取消它们；回调中销毁不会等待自己。
 
+## 公共方法 × 平台能力矩阵（2026-12-01）
+
+本表汇总公共头中的方法组。“支持”表示已有实现和本机/模拟证据，“不支持”统一返回
+`NotSupported`（查询返回空、false 或 0，不伪造数值）；“未验收”表示实现存在但缺少
+最低系统/故障场景证据。详细边界见各平台章节与 [BLE_DEPENDENCIES.md](BLE_DEPENDENCIES.md)。
+
+| 公共方法组 | Windows（WinRT） | Linux（BlueZ） | macOS / iOS | Android（Kotlin/JNI） |
+| --- | --- | --- | --- | --- |
+| `Bluetooth_Enabled` | 支持（radio 状态） | 支持（任一适配器 Powered） | 支持（manager 状态） | 支持（按次查询） |
+| 适配器枚举/选择 | 枚举支持；仅允许默认 LE 适配器 | 支持多适配器选择 | 单一逻辑适配器 | 单一逻辑适配器 |
+| 电源开关/查询/事件 | 开关不支持；查询与状态事件支持 | 开关、查询、事件支持 | 开关不支持；查询与事件支持 | 开关不支持；查询支持，实时事件未实现 |
+| 扫描 Start/Stop/For/Is_Active | 支持 | 支持 | 支持 | 支持 |
+| Found/Updated/扫描缓存 | 支持（按身份去重，停止保留） | 支持 | 支持（按 UUID） | 支持 |
+| 已配对/已连接设备枚举 | 支持 | 支持 | 不支持 | 不支持 |
+| `set_CurrentPeripheral` | 支持（地址+类型） | 支持 | 支持（UUID 虚拟地址） | 支持（地址） |
+| `Is_Connectable` | 不支持 | 不支持 | 广播字段，缺失不支持 | 不支持 |
+| `Get_Tx_Power` | 不支持 | Device1 可选，缺失不支持 | 广播字段，缺失不支持 | 不支持 |
+| `Get_Mtu` | 支持 | 不支持 | 不支持 | 支持（连接请求 247） |
+| PHY Can/Get/Request/Updated | 不支持 | 不支持 | 不支持 | API 26+ 支持，请求为 advisory |
+| 连接/断连/连接状态 | 支持 | 支持 | 支持 | 支持 |
+| `Is_Paired` / `Unpair` | 支持 | 支持 | 不支持 | 不支持 |
+| `peripheral_Services` | 支持 | 支持 | 支持 | 支持 |
+| 特征/描述符读取 | 支持 | 支持 | 特征支持；描述符限 NSData/NSString/290x | 支持 |
+| Write Request / Command | 支持 | 支持 | 支持 | 支持 |
+| 描述符写入 | 支持 | 支持 | 支持（直接写 2902 不支持） | 支持（直接写 CCCD 不支持） |
+| Notify / Indicate / Unsubscribe | 支持 | 支持（双能力时无法指定模式） | 支持（双能力时无法指定模式） | 支持 |
+| `set_Callback_Error` | 支持 | 支持 | 支持 | 支持 |
+
+最低系统、权限/无线电故障、真实超时、服务变化与解除配对等验收状态仍以各平台章节为准；
+“支持”不代表这些场景已完成验收。
+
 ## 内部架构（公共层，2026-12-01）
 
 - 公共头只暴露值类型、枚举与 `SimpleCommKitBleCentral`；对象仅持有 `unique_ptr<Private>`，
@@ -121,16 +152,17 @@ Python 扩展使用 `-DENABLE_SIMPLECOMMKITPYBIND=ON -DCMAKE_POSITION_INDEPENDEN
 
 ## 内部架构及尚未验收项
 
-原生开关选择 `BleCentralNative.cpp`，不编译旧 PImpl。`IBleCentralBackend` 仅使用项目值类型；
-工厂目前由 Linux 实现提供，假后端测试链接另一个工厂。`SerialExecutor` 将操作和用户事件分离，
-`Generation` 取消旧操作并拒绝旧连接事件；执行器共享运行状态支持回调内销毁。
+公共层固定使用 `BleCentralNative.cpp` 的 PImpl 实现；`IBleCentralBackend` 仅使用项目值类型，
+各平台由 `createBackend()` 选择 Linux BlueZ / Windows WinRT / Apple CoreBluetooth / Android JNI 后端，
+测试链接假后端工厂。`SerialExecutor` 将操作和用户事件分离，`Generation` 取消旧操作并拒绝旧事件；
+执行器共享运行状态支持回调内销毁。
 
 Linux 命令与监视各持有独立私有 D-Bus 连接。通知直接接收 PropertiesChanged 信号，重复值不去重；
 扫描、对象移除及状态通过信号和对象树快照同步（监视循环空闲等待 50ms）。这会有额外 D-Bus 开销，
 后续应通过真机压力测试确定是否改成完整增量对象缓存。
 
 尚需验证/实现：真实权限拒绝、多适配器切换的真实状态同步、BlueZ 服务重启后的自动恢复、连接超时清理的真实系统行为、
-断连与重连的全部竞态，以及 Windows 剩余故障/数据会话验收和 macOS 硬件验收及 iOS/Android 平台的原生实现。
+断连与重连的全部竞态，以及 Windows 剩余故障场景、macOS 真实硬件验收、iOS/Android 的最低系统与故障验收。
 因此任务 4.1–4.3 仍未整体勾选，不能声明完整 Linux 后端验收。Python 扩展的模拟扫描、读写、通知、取消订阅、常规销毁与回调内销毁已验证；AI 端到端和 Python 解释器退出的全部竞态仍需额外验证。
 
 

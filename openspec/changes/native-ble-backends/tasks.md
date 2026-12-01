@@ -43,7 +43,9 @@
 
 ## 1. 接口与依赖基线
 
-- [ ] 1.1 建立 doc/BLE_BACKENDS.md，逐项核对公共头文件，记录所有方法的平台支持、限制与错误行为。
+- [x] 1.1 建立 doc/BLE_BACKENDS.md，逐项核对公共头文件，记录所有方法的平台支持、限制与错误行为。
+  - 2026-12-01 新增「公共方法 × 平台能力矩阵」，按方法组覆盖 Windows/Linux/macOS/iOS/Android 的支持状态；
+    各平台的限制与错误行为引用对应章节。同步修正“仅 Linux 工厂”“iOS/Android 尚未原生实现”等过时描述。
 - [ ] 1.2 固定各平台最低系统/工具链及依赖版本，建立 doc/BLE_DEPENDENCIES.md；逐项核对许可原文、授权选择、修改和 notices，包含 libdbus。
 - [ ] 1.3 建立现有公共接口编译基线，验证 C++ 示例、Python 绑定及两类 BLE AI 消费者并记录环境。
   - 2026-11-30 Windows 已完成 C++ 示例、Python 绑定与两类 BLE AI 消费者构建/冒烟；Linux/macOS/Android 消费者环境仍未汇总。
@@ -86,7 +88,11 @@
 
 ## 7. 迁移与集成
 
-- [ ] 7.1 移除根和模块 CMake、下载脚本及补丁中的 SimpleBLE；检索并用干净构建确认无有效下载、编译及链接路径。
+- [x] 7.1 移除根和模块 CMake、下载脚本及补丁中的 SimpleBLE；检索并用干净构建确认无有效下载、编译及链接路径。
+  - 2026-12-01 `git ls-files` 与全仓跟踪文件检索无 simpleble/SimpleBLE 路径或引用；
+  - 全新 `build/clean-ble`（BLE+示例+测试）与 `build/clean-noble`（全关）的配置日志和生成的
+    vcxproj/sln/cmake 文件均无 simpleble 引用；两者构建通过，`clean-ble` CTest 4/4；
+  - 本机 `3rdparty/simpleble` 是 gitignore 的旧缓存，不参与配置、编译或链接。
 - [x] 7.2 更新 README、BUILD、AI_DEPLOY、BLE AI README/技能参考与示例说明；检索核对架构图和依赖说明。
   - 2026-11-30 检索 README/README_CN/BUILD/AI_DEPLOY/SimpleCommKitAi 及示例说明，确认无 SimpleBLE 依赖残留；
   - README 与 README_CN 的 ASCII 架构图和 Mermaid 依赖图移除 simpleble，改为平台原生 BLE；
