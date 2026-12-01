@@ -1,5 +1,13 @@
 #pragma once
 
+// libhv includes <windows.h> on Windows; keep its min/max macros from breaking
+// std::max in this translation unit.
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#endif
+
 #include "SimpleCommKitHttp.h"
 
 #include <hv/HttpMessage.h>

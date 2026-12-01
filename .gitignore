@@ -83,3 +83,6 @@ ENV/
 
 
 .codebuddy/
+
+# libhv 运行时日志
+libhv.*.log

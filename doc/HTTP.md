@@ -122,3 +122,21 @@ ServerStartError、ServerStopError、NotSupported、RedirectError 和 Busy。
 - 未实现 multipart 构造、cookie jar、自动认证和压缩。
 - libhv 的 CMake 会把 TLS 配置写入源码树 `3rdparty/libhv/hconfig.h`。切换
   `WITH_SIMPLECOMMKIT_OPENSSL` 后，其它旧构建目录可能因配置不一致需要重新配置。
+
+## Windows 验证（2026-12-01）
+
+环境：Windows 10.0.26300 x64、MSVC 19.39.33519、Windows SDK 10.0.26100.0、CMake 3.27.7、
+Visual Studio 17 2022 生成器、x64 Release。
+
+- 首次构建失败于 `src/SimpleCommKitHttpCommon_p.h` 的 `std::max`：libhv 在 Windows 引入
+  `<windows.h>`，其 `max` 宏导致 C2589/C2059/C2062。修复为在包含 libhv 头之前定义 `NOMINMAX`。
+- `build/win64-http`（仅启用 HTTP，关闭 BLE/TCP/UDP/WebSocket/MQTT）：`hv_static.lib`、`hv.dll`、
+  `SimpleCommKitHttp.lib`、`tests/http` 与示例全部构建通过；`ctest` 1/1 通过（1.6 s）。
+- 示例回环运行退出码 0：`GET /hello` 返回 `200 hello`；`POST /echo` 回显 `payload`；
+  `/redirect` 跟随到 `/hello` 且 `final_url` 正确；chunked `/stream` 依次收到 `chunk-1/2/3`
+  且 `last=true` 只出现一次、`response.body` 为空；`timeout_ms=500` 的 `/slow` 按预期超时并通过
+  错误回调报告 `SimpleCommKitHttpTimeout`；异步请求收到 200；`server.stop()` 正常。
+- `build/win64-http-py`：`_SimpleCommKitPyHttp.cp312-win_amd64.pyd` 构建通过；回环冒烟覆盖
+  GET/POST/chunked（最后一帧为空且 `last=true` 仅一次）/404，全部通过。
+- 未验证：Windows 下 HTTPS（未启用 OpenSSL）、真实代理与代理排除、共享库构建
+  （`SIMPLECOMMKIT_BUILD_SHARED_LIBS=ON`）、最低 Windows 10 2004 以及 libhv 分发许可核验。

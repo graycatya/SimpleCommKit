@@ -45,4 +45,13 @@
 - [x] 5.2 构建 HTTP 模块、示例、Python 与测试；记录 TLS 条件。
   - 2026-12-01 HTTP-only 构建 ctest 1/1；示例与 Python 绑定分别构建并运行；
     OpenSSL TLS 测试通过，AppleTLS 握手失败已记录。
-  - Windows/Linux 完整平台构建未在本机执行，保留 CI/目标机验收。
+  - 2026-12-01 Windows x64 构建、ctest 1/1、示例与 PyHttp 回环验证通过，详见 doc/HTTP.md；
+    Linux 与 Windows TLS/代理仍未执行，保留 CI/目标机验收。
+
+## 6. Windows 验证（2026-12-01）
+
+- [x] 修复 Windows 编译错误：libhv 引入的 `<windows.h>` 定义 `max` 宏，与
+  `SimpleCommKitHttpCommon_p.h` 的 `std::max` 冲突（C2589/C2059/C2062）；在包含 libhv 头前定义 `NOMINMAX`。
+- [x] HTTP + 测试 + 示例构建通过，`ctest` 1/1；示例 GET/POST/重定向/chunked/超时/异步/stop 全部符合预期。
+- [x] `_SimpleCommKitPyHttp` Windows 扩展构建通过，回环冒烟 GET/POST/chunked/404 通过。
+- [ ] Windows HTTPS/TLS（需 OpenSSL）、真实代理与代理排除、共享库构建、最低 Windows 10 2004 及 libhv 许可核验。
