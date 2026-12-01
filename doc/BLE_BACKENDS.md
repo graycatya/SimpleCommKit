@@ -61,6 +61,27 @@ Python 扩展使用 `-DENABLE_SIMPLECOMMKITPYBIND=ON -DCMAKE_POSITION_INDEPENDEN
 - `adapter_Scan_For(ms)` 同步等待，等待期间不占用操作线程；负值无效，零开始后立即停止。停止幂等，缓存保留。
 - 静态 `Bluetooth_Enabled()` 没有实例错误回调，失败返回 false；需诊断时使用实例方法与错误回调。
 - 单个实例的操作线程与回调线程分别串行；调用方不得在销毁完成后再调用该对象。已进入的同步操作持有共享状态，销毁会取消它们；回调中销毁不会等待自己。
+
+## 内部架构（公共层，2026-12-01）
+
+- 公共头只暴露值类型、枚举与 `SimpleCommKitBleCentral`；对象仅持有 `unique_ptr<Private>`，
+  后端契约（`IBleCentralBackend`）和平台头文件只出现在实现目录。编译期测试固定
+  `sizeof(SimpleCommKitBleCentral) == sizeof(void*)` 且不可拷贝/不可移动，防止实现细节回流到公共头。
+- 每个对象对应一个 `CentralState`（`shared_ptr`，在途调用与事件持有），包含两个串行执行器：
+  `operations` 执行平台调用，`events` 串行分发用户回调；系统线程只投递值，不执行用户代码。
+- `Generation` 表示连接代次：连接、断连以及切换适配器/外设时推进；扫描、连接、通知与 PHY 事件
+  携带代次，公共层丢弃过期事件。主动断连使用调用时的代次，非预期断连额外推进代次以隔离迟到事件。
+- 扫描缓存按后端稳定 id 去重：首次触发 `Found`，后续触发 `Updated`；开始新扫描、切换适配器或
+  切换外设时清空。外设身份由 `address` + `address_type` 共同决定，名称仅用于显示和名称选择；
+  同名多设备按名称选择报 `AmbiguousIdentity`，地址相同但类型不同视为不同设备。
+- 订阅表以规范化 UUID 对为键并带 revision；重复订阅替换回调并递增 revision，旧 revision 的通知被丢弃；
+  退订先撤销本地映射，再关闭远端订阅并等待在途回调退出；连接、重连、断连与切换外设都会清空订阅。
+- 公共层不缓存 GATT 服务：每次 `peripheral_Services()` 都访问后端；断连后的服务与特征缓存失效由
+  WinRT / BlueZ / CoreBluetooth / Android 后端各自负责。
+- 关闭顺序固定为：`generation.close()` → 清空回调与订阅 → 解绑事件沟 → 排空 events → 排空
+  operations → `backend->shutdown()`；因此销毁期间已进入的同步调用被取消而非悬挂。
+- 回调线程允许查询类调用（`callbackSafe`），阻塞或会改变连接状态的调用报 `ReentrantOperation`；
+  回调内停止扫描/断连转为排队请求，避免自我死锁。
 - 取消订阅删除对应回调并等待已进入的回调退出；排队的旧订阅事件有版本检查。所有异常在公共适配层映射一次错误；查询失败返回空/false/0。
 - GATT UUID 支持 16/32/128 位输入并规范为小写长格式；重复服务/特征/描述符 UUID 不能唯一解析时报告 AmbiguousIdentity。
 - PHY 默认只读：Android（API 26+）可查询当前连接 tx/rx PHY 并在变化时回调；Apple 无公开 PHY API，Windows/Linux 无按连接接口，均报告 NotSupported 且查询返回 PHY_UNKNOWN。显式调用 `peripheral_Request_Phy()` 时，Android 通过 `setPreferredPhy()` 提交偏好，返回 true 仅表示已提交，实际结果由回调或再次查询确认；控制器可以拒绝请求。公共枚举 Coded=4，Android 常量 Coded=3，映射由 Kotlin 桥接处理。未调用请求时库不改变链路 PHY，实际速率仍由系统栈协商。
@@ -333,7 +354,7 @@ CMake 3.27.7、Visual Studio 17 2022 生成器、x64 Debug/Release。蓝牙适�
 
 - `build/win64`：`ENABLE_SIMPLECOMMKIT_BLE=ON`、`SIMPLECOMMKIT_BLE_TESTS=ON`、`SIMPLECOMMKIT_EXAMPLES=ON`，
   关闭 TCP/UDP/WebSocket 后不下载第三方源码；静态库、C++ 示例和 `ble_android_scan_tests` /
-  `ble_contract_tests` / `ble_winrt_tests` 在 Debug 与 Release 均为 3/3 通过。
+  `ble_contract_tests` / `ble_public_header_tests` / `ble_winrt_tests` 在 Debug 与 Release 均为 4/4 通过。
 - `build/win64-noble`：关闭 BLE 及全部网络模块的构建只生成 `SimpleCommKitUtil`，不产生 BLE 目标、
   不引用 WinRT/windowsapp，也不触发 SimpleBLE 或 libhv 下载。
 - `build/win64-shared`：`SIMPLECOMMKIT_BUILD_SHARED_LIBS=ON` 首次构建在 `SimpleCommKitBle` 链接阶段报

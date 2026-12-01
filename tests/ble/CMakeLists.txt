@@ -24,6 +24,17 @@ endif()
 add_test(NAME ble_contract_tests COMMAND ble_contract_tests)
 set_tests_properties(ble_contract_tests PROPERTIES TIMEOUT 20)
 
+# Compile-time PImpl checks only: no platform backend needs to be linked.
+add_executable(ble_public_header_tests test_public_header.cpp)
+target_include_directories(ble_public_header_tests PRIVATE "${BLE_ROOT}" "${UTIL_ROOT}")
+target_compile_features(ble_public_header_tests PRIVATE cxx_std_17)
+if(MSVC)
+    target_compile_options(ble_public_header_tests PRIVATE /W4)
+else()
+    target_compile_options(ble_public_header_tests PRIVATE -Wall -Wextra -Werror)
+endif()
+add_test(NAME ble_public_header_tests COMMAND ble_public_header_tests)
+
 # Optional Linux integration: a private bus and Python service exercise real
 # libdbus serialization/signals, without touching the system Bluetooth service.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")

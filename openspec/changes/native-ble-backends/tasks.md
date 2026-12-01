@@ -53,7 +53,12 @@
 - [x] 2.1 实现后端契约、值类型、能力表、平台工厂和假后端；验证公共头文件不暴露后端类型。
 - [x] 2.2 增加错误码和描述，测试旧码值保持及不支持、权限、超时、取消、无效参数、歧义和重入映射。
 - [x] 2.3 实现调度、deadline、取消、连接代次及锁外回调；假后端测试迟到事件、重入、操作中及回调中销毁。
-- [ ] 2.4 改造 PImpl 和公共方法实现，测试扫描去重、身份、GATT 数据及断连缓存失效，更新内部架构说明。
+- [x] 2.4 改造 PImpl 和公共方法实现，测试扫描去重、身份、GATT 数据及断连缓存失效，更新内部架构说明。
+  - 2026-12-01 核对公共头仅暴露值类型与 PImpl；新增 `ble_public_header_tests` 固定
+    `sizeof == sizeof(void*)` 且不可拷贝/移动，防止实现细节回流公共头。
+  - 扩展 `tests/ble`：扫描去重与 `Found`/`Updated` 区分、同地址不同地址类型身份、名称歧义与按名称选择、
+    读写 Request/Command/描述符载荷、Notify/Indicate 分发与退订、断连清空订阅以及每次重新查询服务。
+  - 内部架构（执行器、代次、扫描与订阅缓存、关闭顺序、回调重入）写入 doc/BLE_BACKENDS.md。
 
 ## 3. Windows
 
@@ -114,7 +119,7 @@
 
 环境：Windows 10.0.26300 x64、MSVC 19.39.33519、SDK 10.0.26100.0、CMake 3.27.7、VS 2022 x64；1 个 LE 适配器。
 
-- [x] 静态构建 `build/win64`：BLE 库、C++ 示例、3 个 CTest 在 Debug/Release 均通过。
+- [x] 静态构建 `build/win64`：BLE 库、C++ 示例、4 个 CTest 在 Debug/Release 均通过（新增公共头契约测试）。
 - [x] 关闭 BLE 的 `build/win64-noble` 只生成 SimpleCommKitUtil，无 BLE/WinRT/windowsapp 引用与第三方下载。
 - [x] 修复共享库构建缺陷：SimpleCommKitUtil 未定义 SIMPLECOMMKIT_SHARED 导致无导出符号/无导入库、SimpleCommKitBle LNK1181；修复后 DLL、示例与 CTest 通过，示例在 PATH 含 DLL 时可扫描。
 - [x] Windows 共享构建统一运行库输出到 `bin/<Config>`，示例/测试无需修改 PATH 即可运行；静态构建布局与第三方子项目输出不变。

@@ -77,13 +77,81 @@ void platformAddressSelection(){
     central.adapter_Set_Callback_On_Scan_Found([&](auto){++found;});
     central.adapter_Scan_Start();until([&]{return central.adapter_Scan_Is_Active();});
     auto a=device();a.value.identifier="same-name";a.value.address="01234567-89AB-CDEF-0123-456789ABCDEF";
-    auto b=a;b.id="second-device";b.value.address="11234567-89AB-CDEF-0123-456789ABCDEF";
+    auto b=a;b.id="second-device";b.value.address="11234567-89AB-CDEF-0123-456789ABCDEF";b.value.address_type=PUBLIC;
     auto unnamed=a;unnamed.id="unnamed-device";unnamed.value.identifier="";unnamed.value.address="21234567-89AB-CDEF-0123-456789ABCDEF";
-    control->advertise(a);control->advertise(b);control->advertise(unnamed);until([&]{return found==3;});
+    // Same address as b but a different address type must stay a distinct device.
+    auto sameAddress=a;sameAddress.id="same-address-random";sameAddress.value.address=b.value.address;sameAddress.value.address_type=RANDOM;
+    auto uniqueName=a;uniqueName.id="unique-name-device";uniqueName.value.identifier="unique-name";uniqueName.value.address.clear();
+    control->advertise(a);control->advertise(b);control->advertise(unnamed);
+    control->advertise(sameAddress);control->advertise(uniqueName);until([&]{return found==5;});
+    CHECK(central.adapter_Get_Scan_Results().size()==5);
     auto nameOnly=a.value;nameOnly.address.clear();central.set_CurrentPeripheral(nameOnly);
     until([&]{return error==ErrorCodes::SimpleCommKitBleAmbiguousIdentity;});error=0;
     central.set_CurrentPeripheral(b.value);{std::lock_guard<std::mutex> lock(control->mutex);CHECK(control->selectedId==b.id);}central.peripheral_Connect();CHECK(central.peripheral_Is_Connected());CHECK(error==0);
     central.set_CurrentPeripheral(unnamed.value);{std::lock_guard<std::mutex> lock(control->mutex);CHECK(control->selectedId==unnamed.id);}central.peripheral_Connect();CHECK(central.peripheral_Is_Connected());CHECK(error==0);
+    central.set_CurrentPeripheral(sameAddress.value);{std::lock_guard<std::mutex> lock(control->mutex);CHECK(control->selectedId==sameAddress.id);}
+    auto wrongType=b.value;wrongType.address_type=UNSPECIFIED;central.set_CurrentPeripheral(wrongType);
+    until([&]{return error==ErrorCodes::SimpleCommKitBleCurrentPeripheralSetError;});error=0;
+    auto byName=uniqueName.value;byName.address.clear();central.set_CurrentPeripheral(byName);
+    {std::lock_guard<std::mutex> lock(control->mutex);CHECK(control->selectedId==uniqueName.id);}
+    CHECK(error==0);
+}
+void gattData(){
+    SimpleCommKitBleCentral central;auto control=fake;
+    central.set_CurrentAdapter(central.get_Adapters().front());
+    std::atomic<int> found{0};central.adapter_Set_Callback_On_Scan_Found([&](auto){++found;});
+    central.adapter_Scan_Start();auto p=device();control->advertise(p);until([&]{return found==1;});
+    central.set_CurrentPeripheral(p.value);central.peripheral_Connect();CHECK(central.peripheral_Is_Connected());
+
+    CHECK(central.peripheral_Read("180d","2a37")==std::vector<uint8_t>({0,1,255}));
+    CHECK(central.peripheral_Read("180d","2a37","2902")==std::vector<uint8_t>({0,1,255}));
+    {std::lock_guard<std::mutex> lock(control->mutex);
+     CHECK(control->readCalls.load()==2);CHECK(control->readService=="180d");
+     CHECK(control->readCharacteristic=="2a37");CHECK(control->readDescriptor=="2902");}
+
+    central.peripheral_Write_Request("180d","2a37",{1,2,3});
+    {std::lock_guard<std::mutex> lock(control->mutex);CHECK(control->writeType==WriteType::Request);
+     CHECK(control->writeData==std::vector<uint8_t>({1,2,3}));CHECK(control->writeDescriptor.empty());}
+    central.peripheral_Write_Command("180d","2a37",{4,5});
+    {std::lock_guard<std::mutex> lock(control->mutex);CHECK(control->writeType==WriteType::Command);
+     CHECK(control->writeData==std::vector<uint8_t>({4,5}));}
+    central.peripheral_Write("180d","2a37","2902",{1,0});
+    {std::lock_guard<std::mutex> lock(control->mutex);CHECK(control->writeType==WriteType::Request);
+     CHECK(control->writeDescriptor=="2902");CHECK(control->writeData==std::vector<uint8_t>({1,0}));}
+    CHECK(control->writeCalls.load()==3);
+
+    std::atomic<int> notified{0},indicated{0};
+    central.peripheral_Notify("180d","2a37",[&](auto data){CHECK(data==std::vector<uint8_t>({9,8}));++notified;});
+    {std::lock_guard<std::mutex> lock(control->mutex);CHECK(control->subscribeCalls.load()==1);
+     CHECK(control->subscriptionType==SubscriptionType::Notify);}
+    Event notify{EventType::Notification,control->generation.load()};
+    notify.service=canonicalUuid("180d");notify.characteristic=canonicalUuid("2a37");notify.data={9,8};
+    control->emit(notify);until([&]{return notified==1;});
+
+    central.peripheral_Indicate("180d","2a38",[&](auto){++indicated;});
+    {std::lock_guard<std::mutex> lock(control->mutex);CHECK(control->subscribeCalls.load()==2);
+     CHECK(control->subscriptionType==SubscriptionType::Indicate);}
+    Event indicate{EventType::Notification,control->generation.load()};
+    indicate.service=canonicalUuid("180d");indicate.characteristic=canonicalUuid("2a38");indicate.data={7};
+    control->emit(indicate);until([&]{return indicated==1;});
+
+    central.peripheral_Unsubscribe("180d","2a37");
+    CHECK(control->unsubscribeCalls.load()==1);
+    control->emit(notify);control->emit(indicate);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    CHECK(notified==1);CHECK(indicated==2); // only the notify subscription was removed
+
+    // The facade never caches GATT: every call reaches the backend, including
+    // after a disconnect that invalidates the backend's own cache.
+    const int servicesBefore=control->servicesCalls.load();
+    central.peripheral_Services();central.peripheral_Services();
+    CHECK(control->servicesCalls.load()==servicesBefore+2);
+    central.peripheral_Disconnect();
+    central.peripheral_Services();
+    CHECK(control->servicesCalls.load()==servicesBefore+3);
+    control->emit(notify);control->emit(indicate);
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    CHECK(notified==1);CHECK(indicated==2); // disconnect dropped remaining subscriptions
 }
 void destruction(){
     auto central=std::make_unique<SimpleCommKitBleCentral>();auto control=fake;
@@ -110,4 +178,4 @@ void destroyWhileReading(){
     until([&]{return control->reading.load();});
     central.reset();caller.join();CHECK(control->stopped);
 }
-int main(){try{runtime();facade();platformAddressSelection();destruction();reentryAndCancellation();destroyWhileReading();std::cout<<"native BLE contract tests passed\n";}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main(){try{runtime();facade();platformAddressSelection();gattData();destruction();reentryAndCancellation();destroyWhileReading();std::cout<<"native BLE contract tests passed\n";}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
