@@ -200,13 +200,23 @@ cmake --build . --config Release
 ### 构建 Python 绑定
 
 ```bash
-# 前提：安装 Python 3 开发头文件
+# 方式一：整库构建（产出 _SimpleCommKitPyBle 扩展，供手工导入）
 mkdir build && cd build
 cmake .. -DCMAKE_BUILD_TYPE=Release \
          -DENABLE_SIMPLECOMMKITPYBIND=ON \
          -DENABLE_SIMPLECOMMKIT_BLE=ON
 cmake --build . --config Release
+
+# 方式二：作为 Python 包安装（setup.py 自动调用 CMake 构建原生扩展）
+pip install -e src/SimpleCommKitPyBle
+pip wheel src/SimpleCommKitPyBle --no-deps -w dist
 ```
+
+方式二需要本机可用的 CMake 与 C++ 编译器（Windows 上为 MSVC）；构建目录默认
+`build/pybind-wheel`，可用环境变量 `SIMPLECOMMKIT_PYBIND_BUILD_DIR` 覆盖，
+配置类型用 `SIMPLECOMMKIT_PYBIND_BUILD_CONFIG` 覆盖（默认 `Release`）。
+`pyproject.toml` 不再声明 scikit-build，版本号由 `setup.py` 读取仓库 `VERSION`。
+离线环境加 `--no-build-isolation`，并预先安装 `setuptools>=64`、`wheel` 与 `cmake`。
 
 ### 构建 AI Fastmcpp MCP Server
 
@@ -253,6 +263,18 @@ cmake --build . --config Release
 
 - 推荐使用 **x64** 平台
 - MSVC 编译器级别设置为 `/W4`
+
+**BLE（原生 C++/WinRT 后端）**
+
+- 使用 `-DENABLE_SIMPLECOMMKIT_BLE=ON` 启用；需要 Windows 10 2004（19041+）目标与 Windows SDK 10.0.19041+，
+  链接系统 `windowsapp.lib`，不下载 SimpleBLE、不依赖 libdbus。
+- 打包应用须在 manifest 声明 `<DeviceCapability Name="bluetooth" />`；桌面程序仍受 Windows 隐私、
+  组策略与设备访问条件限制，授权 UI 由应用负责，库不会在后台主动弹窗。
+- 共享库构建（`-DSIMPLECOMMKIT_BUILD_SHARED_LIBS=ON`）时，模块 DLL、示例与测试统一输出到
+  `<build>/bin/<Config>`，安装产物在 `install/bin`；第三方子项目输出布局不变。
+- 真机探针：`<build>/bin/Release/ble_winrt_tests.exe --scan`（或 `--connect <MAC>`），
+  只做扫描、标准属性/CCCD 读取和订阅配置，不写入业务数据、不解除配对。
+- 构建与验收的当前范围及未验证项见 [BLE 后端说明](BLE_BACKENDS.md)。
 
 ### Linux
 

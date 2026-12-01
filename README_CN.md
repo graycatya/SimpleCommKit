@@ -146,7 +146,7 @@ SimpleCommKit/
 │   │  USB    │ │         │ │         │ │          │      │
 │   └────┬────┘ └────┬────┘ └────┬────┘ └──────────┘      │
 ├────────┼─────────────┼─────────────┼─────────────────────┤
-│   simpleble   libusb  CSerialPort  hidapi       libhv    │
+│   NativeBLE   libusb  CSerialPort  hidapi       libhv    │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -179,7 +179,6 @@ graph TB
     end
 
     subgraph DEPS["第三方底层库"]
-        SIMPLEBLE["simpleble"]
         CSERIAL["CSerialPort"]
         HIDAPI["hidapi"]
         LIBUSB["libusb"]
@@ -193,7 +192,7 @@ graph TB
     AI_PY --> PYBIND
     AI_CPP --> CORE
     PYBIND --> CORE
-    BLE --> SIMPLEBLE
+
     SP --> CSERIAL
     HID --> HIDAPI
     USB --> LIBUSB

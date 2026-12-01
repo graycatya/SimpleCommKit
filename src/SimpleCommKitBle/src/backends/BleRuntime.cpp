@@ -75,7 +75,8 @@ void Generation::close() {
 }
 std::string canonicalUuid(const std::string& input) {
     std::string uuid = input;
-    std::transform(uuid.begin(), uuid.end(), uuid.begin(), [](unsigned char c) { return std::tolower(c); });
+    std::transform(uuid.begin(), uuid.end(), uuid.begin(),
+        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     auto hex = [](const std::string& s) {
         return std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isxdigit(c); });
     };

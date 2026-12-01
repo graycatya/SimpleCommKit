@@ -4,9 +4,12 @@
 
 - [x] 1.1 在 `SimpleCommKitBleCentral.h` 新增 `SimpleCommKitBlePhyCodedOption` 与
   `peripheral_Request_Phy(tx, rx, option)`；验证：公共头可被测试、示例与 Python 绑定编译引用。
-- [ ] 1.2 在 `IBleCentralBackend` 增加 `requestPhy`，四个平台后端与 `FakeBackend` 全部实现；
+- [x] 1.2 在 `IBleCentralBackend` 增加 `requestPhy`，四个平台后端与 `FakeBackend` 全部实现；
   验证：全平台编译通过，未支持平台返回 NotSupported。
   - 2026-11-30 macOS 主机契约测试与 CoreBluetooth 测试编译通过；Windows/Linux 未在本机编译。
+  - 2026-11-30 Windows x64 静态与动态构建通过（MSVC 19.39、`/W4 /permissive- /EHsc /utf-8`），
+    `WinrtBackend::phyInfo/requestPhy` 经 `unsupported()` 返回 NotSupported；`ctest` 3/3 通过，
+    含 `FakeBackend` 的提交、参数校验与事件分发用例。
 
 ## 2. Android 实现
 
@@ -22,9 +25,12 @@
 
 ## 3. 非 Android 后端降级
 
-- [ ] 3.1 Apple、Windows、Linux 后端实现 `requestPhy` 并报告 NotSupported；
+- [x] 3.1 Apple、Windows、Linux 后端实现 `requestPhy` 并报告 NotSupported；
   验证：`-Wall -Wextra -Werror` 编译与 BlueZ/CoreBluetooth 模拟测试无回归。
-  - macOS 的 Apple 后端与主机测试已编译通过；Linux BlueZ 已构建且 `ble_bluez_tests` 5/5 通过；Windows 本机未构建，保留跨平台 CI 验收。
+  - macOS 的 Apple 后端与主机测试已编译通过；Linux BlueZ 已构建且 `ble_bluez_tests` 5/5 通过。
+  - 2026-11-30 Windows 已补齐：`WinrtBackend.cpp` 的 `phyInfo`/`requestPhy` 均调用 `unsupported()`，
+    在 MSVC `/W4 /permissive-`（等价严格告警）下静态/动态构建与 `ctest` 3/3 通过；
+    构建仅保留既有 C4819 与共享库导出相关的 C4251 告警，与 PHY 路径无关。
 
 ## 4. 绑定、测试与文档
 

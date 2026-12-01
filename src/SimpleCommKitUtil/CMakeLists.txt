@@ -24,9 +24,12 @@ target_include_directories(${MODULE_NAME} PUBLIC
 # Require C++17 or later
 target_compile_features(${MODULE_NAME} PUBLIC cxx_std_17)
 
-# When building as shared library, define SIMPLECOMMKIT_EXPORTS to enable dllexport
+# When building as shared library, define SIMPLECOMMKIT_SHARED and
+# SIMPLECOMMKIT_EXPORTS so SIMPLECOMMKIT_API enables dllexport. Without
+# SIMPLECOMMKIT_SHARED no symbol is exported and MSVC emits no import library,
+# which breaks every consumer of this DLL.
 if(BUILD_SHARED_LIBS)
-    target_compile_definitions(${MODULE_NAME} PRIVATE SIMPLECOMMKIT_EXPORTS)
+    target_compile_definitions(${MODULE_NAME} PRIVATE SIMPLECOMMKIT_SHARED SIMPLECOMMKIT_EXPORTS)
 endif()
 
 # Installation rules - install headers to include directory

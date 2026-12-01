@@ -1,8 +1,8 @@
 # SimpleCommKit
 
-> BLE 已采用 Linux、Windows、macOS、iOS 和 Android 原生后端，启用 `ENABLE_SIMPLECOMMKIT_BLE=ON` 即可，不再依赖 SimpleBLE。平台能力和验收范围见 [BLE 后端说明](doc/BLE_BACKENDS.md)。
+> BLE uses in-house Linux, Windows, macOS, iOS and Android backends. Enable `ENABLE_SIMPLECOMMKIT_BLE=ON`; SimpleBLE is no longer required. See [BLE backends](doc/BLE_BACKENDS.md) for platform capabilities and validation scope.
 
-> iOS BLE 构建与真机验收：[BLE_IOS.md](doc/BLE_IOS.md)。
+> iOS BLE build and device validation: [doc/BLE_IOS.md](doc/BLE_IOS.md).
 
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -148,7 +148,7 @@ SimpleCommKit/
 │   │  USB    │ │         │ │         │ │          │      │
 │   └────┬────┘ └────┬────┘ └────┬────┘ └──────────┘      │
 ├────────┼─────────────┼─────────────┼─────────────────────┤
-│   simpleble   libusb  CSerialPort  hidapi       libhv    │
+│   NativeBLE   libusb  CSerialPort  hidapi       libhv    │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -181,7 +181,6 @@ graph TB
     end
 
     subgraph DEPS["Third-Party Libraries"]
-        SIMPLEBLE["simpleble"]
         CSERIAL["CSerialPort"]
         HIDAPI["hidapi"]
         LIBUSB["libusb"]
@@ -195,7 +194,7 @@ graph TB
     AI_PY --> PYBIND
     AI_CPP --> CORE
     PYBIND --> CORE
-    BLE --> SIMPLEBLE
+
     SP --> CSERIAL
     HID --> HIDAPI
     USB --> LIBUSB

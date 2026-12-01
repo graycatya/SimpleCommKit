@@ -17,7 +17,7 @@ BLE uses only in-house Linux / Windows / macOS / iOS / Android backends. SimpleB
 | BlueZ | 系统服务，经 D-Bus 进程间调用；目标 BlueZ 5.x，最低实机版本待固定 | [BlueZ 上游](https://www.bluez.org/)、[接口文档](https://bluez.readthedocs.io/en/latest/) | 不编译、链接、打包 BlueZ 源码或守护进程；不将其系统服务许可证等同于 libdbus 许可证。若交付镜像含 BlueZ，须按镜像实际包另行核对并保留其源码和 notices |
 | Linux SDK / libc / C++ 标准库 | 系统工具链；GNU C++ 15.2 本次编译 | 使用者工具链与发行版 | 不新增打包副本；静态发布时需要另行审核实际链接运行库及其例外条款 |
 | dbus-daemon、python3-dbus、PyGObject/GLib | 可选测试工具，不是 BLE 库依赖 | 发行版包，仅用于独立模拟总线测试 | 不加入 BLE 发布产物；测试环境许可证与运行时库清单分开 |
-| Windows SDK / C++/WinRT | 系统 SDK，最低 10.0.19041；本机 10.0.22621.0 | 使用安装的 C++/WinRT 头文件和 windowsapp.lib；未复制或分发 SDK，完整 SDK 条款及发布清单待 3.3 核验 | 3.1 x64 静态库/示例已构建，发布许可核验未完成 |
+| Windows SDK / C++/WinRT | 系统 SDK，最低 10.0.19041；本机 10.0.26100.0（另装 19041/22000/22621） | 构建时使用安装的 C++/WinRT 头文件；`windowsapp.lib` 是 SDK 提供的系统导入库，运行时调用 OS 自带的 WinRT 组件，产物不复制或分发 SDK 二进制；安装时接受的 SDK 许可条款、示例/文档再分发范围及发布清单仍需逐项核验 | 2026-11-30 x64 静态/动态库、示例与消费者构建通过；发布许可核验仍未完成 |
 | CoreBluetooth / Foundation | macOS / iOS 系统 frameworks；本机 Xcode 26.6、SDK 26.5、Apple Clang 21；最低 macOS 10.15（arm64 11+）/ iOS 15 | 安装的 Apple SDK 官方头文件与系统动态 frameworks；未复制或修改 SDK / framework | 已接入本机静态/动态消费者构建；发布物不捆绑系统 frameworks。SDK 许可原文、签名/打包与发布清单仍待核验，不据此宣称分发许可已完成；iOS 静态/动态库、开发签名 App 及 iPhone XR 测试通过，生产发布许可核验仍未完成 |
 | Android SDK/NDK 与 Kotlin/JNI 组件 | API 23+、NDK 25.1、Kotlin 2.3.10；AAR 集成和 Android 12 真机通过 | 自有桥接与系统 SDK，随附运行库/NOTICE 范围见 BLE_ANDROID.md；完整发布条款待核验 | 已接入；生产分发核验未完成 |
 

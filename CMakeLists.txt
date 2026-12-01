@@ -441,6 +441,14 @@ foreach(3RDPARTY ${3RDPARTY_ZIPS})
     endif()
 endforeach(3RDPARTY)
 
+# Windows shared builds: place module DLLs and the examples/tests that consume
+# them in the same per-configuration directory, so executables run without
+# editing PATH. Set after the third-party subdirectories are added, so their
+# output layout stays untouched.
+if(WIN32 AND SIMPLECOMMKIT_BUILD_SHARED_LIBS)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+endif()
+
 foreach(SRC_MODULE ${SRC_MODULES})
     add_subdirectory(${SRC_MODULES_PATH}/${SRC_MODULE})
 endforeach(SRC_MODULE ${SRC_MODULES})

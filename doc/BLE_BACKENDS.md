@@ -40,12 +40,13 @@ python3-dbus 和 python3-gi 后，额外运行独立会话总线中的 BlueZ 模
 
 Python 扩展使用 `-DENABLE_SIMPLECOMMKITPYBIND=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON`。
 动态库使用 `-DSIMPLECOMMKIT_BUILD_SHARED_LIBS=ON`。系统依赖通过 PRIVATE 链接，CMake 对静态库
-消费者传递必要的链接依赖，不向公共头文件引入 D-Bus。
+消费者传递必要的链接依赖，不向公共头文件引入 D-Bus。Windows 共享构建把模块 DLL 与示例/测试
+输出到同一 `bin/<Config>` 目录，第三方子项目输出布局不受影响。
 
 | 平台 | 构建下限/候选 | 当前证据 | 硬件验收 |
 | --- | --- | --- | --- |
 | Linux | C++17、CMake 3.21；libdbus >= 1.12；BlueZ 5.x 的 Adapter1/Device1/GATT API | GNU 15.2、CMake 4.2.3、libdbus 1.16.2 下静态/动态库、示例、Python 扩展编译；独立 D-Bus 模拟服务通过 | 未验证；最低 BlueZ 实机版本尚未固定 |
-| Windows | Windows 10 2004 / SDK 19041+，MSVC C++17 | 扫描/连接/GATT 已实现，x64 静态库和示例构建通过 | UAF028 连接、发现、读取、订阅/退订、重连通过；写入/通知载荷/故障场景待验 |
+| Windows | Windows 10 2004 / SDK 19041+，MSVC C++17 | 2026-11-30 x64 静态/动态库、示例及 CTest（MSVC 19.39 / SDK 10.0.26100）通过；共享库 Util 无导入库缺陷已修复 | IM948-V3.05 两轮 AE10 Read、AE05 订阅退订、AE01 17 字节 Write Command、25 字节 Notify 载荷、原参数恢复通过；Write Request / Indicate 载荷及故障场景待验 |
 | macOS | macOS 10.15+（arm64 11+），C++17 / Objective-C++ ARC；CoreBluetooth、Foundation | Apple Clang 21 / SDK 26.5，arm64 静态/动态库、C++ 示例与 Python 3.12 扩展通过；模拟 delegate 会话通过 | 原 C++ 示例完成 IM948-V3.05 两次连接会话、状态读取、Notify / Write Command、23 个传感器数据包及参数恢复；故障场景待验 |
 | iOS | iOS 15+、C++17 / Objective-C++ ARC；系统 CoreBluetooth / Foundation | 真机 arm64 静态/动态库、签名 App；模拟器 arm64 App / x86_64 库编译通过 | iPhone XR / iOS 18.7.9 两轮 IM948、48 个传感器包、原参数恢复通过；故障与载荷验收边界见 BLE_IOS.md |
 | Android | API 23+、NDK 25.1、Kotlin 2.3.10；宿主初始化及权限入口见 BLE_ANDROID.md | 两个 ABI 动态库、Kotlin AAR 和测试 APK 已接入 | Android 12 两轮 IM948 统一测试通过；其余版本/故障/生产交付待验 |
@@ -320,3 +321,85 @@ build/native-macos/examples/SimpleCommKitBle/SimpleCommKitBleCentralExample/Simp
 原始日志：`build/native-macos/im948-read-session-4.log`、`build/native-macos/im948-sensor-read.log`。
 日志逐包检查确认所有 `0x0046` 帧为 25 字节且前后原参数一致；重新构建静态/动态示例、公共契约与 macOS 模拟测试通过。
 尚未把本次 Notify + Write Command 传感器会话当作标准 Read / Write Request、Indicate、全部故障或压力场景的验收。
+
+
+## Windows 平台验证记录（2026-11-30）
+
+环境：Windows 10.0.26300 x64（Windows 11）、Visual Studio 2022（MSVC 19.39.33519）、Windows SDK 10.0.26100.0、
+CMake 3.27.7、Visual Studio 17 2022 生成器、x64 Debug/Release。蓝牙适配器为 Realtek Bluetooth Adapter，
+系统只枚举到 1 个 LE 适配器（`00:13:25:AC:5B:CA`）。真机目标为 `im948-V3.05`（`CC:A7:75:0D:58:F0`，PUBLIC）。
+
+构建与测试：
+
+- `build/win64`：`ENABLE_SIMPLECOMMKIT_BLE=ON`、`SIMPLECOMMKIT_BLE_TESTS=ON`、`SIMPLECOMMKIT_EXAMPLES=ON`，
+  关闭 TCP/UDP/WebSocket 后不下载第三方源码；静态库、C++ 示例和 `ble_android_scan_tests` /
+  `ble_contract_tests` / `ble_winrt_tests` 在 Debug 与 Release 均为 3/3 通过。
+- `build/win64-noble`：关闭 BLE 及全部网络模块的构建只生成 `SimpleCommKitUtil`，不产生 BLE 目标、
+  不引用 WinRT/windowsapp，也不触发 SimpleBLE 或 libhv 下载。
+- `build/win64-shared`：`SIMPLECOMMKIT_BUILD_SHARED_LIBS=ON` 首次构建在 `SimpleCommKitBle` 链接阶段报
+  `LNK1181 无法打开输入文件 ..\SimpleCommKitUtil\Release\SimpleCommKitUtil.lib`。原因是 `SimpleCommKitUtil`
+  只定义 `SIMPLECOMMKIT_EXPORTS` 而未定义 `SIMPLECOMMKIT_SHARED`，`SIMPLECOMMKIT_API` 展开为空，
+  DLL 无导出符号时 MSVC 不生成导入库。修复为在共享构建下同时定义两个宏后，Util/Ble DLL、示例与
+  CTest 均构建通过（修复前需手工把两个 DLL 目录加入 `PATH`，修复后见下文输出布局）。
+  这属于本次验证发现并修复的 Windows 构建缺陷，不是探针或设备问题。
+- 同时把 `canonicalUuid` 中 `std::transform` lambda 的返回类型改为 `char`，消除 MSVC `/W4` 下的 C4244。
+  构建仍保留 C4819（源文件为 UTF-8，Util/测试未加 `/utf-8`，在 936 代码页告警）与 C4251
+  （共享库导出类含 `std::unordered_map` 静态成员）告警，均不影响产物。
+- PHY：`peripheral_Get_Phy()`、`peripheral_Can_Configure_Phy()` 与 `peripheral_Request_Phy()`
+  在 Windows 走 `unsupported()` 返回 NotSupported（WinRT 无按连接 PHY API），不改变链路参数；
+  本次静态/动态构建与契约测试覆盖该降级路径，真机未单独调用。
+- Windows 共享构建原先把 DLL 与示例/测试分散在各目标目录，运行前需手工修改 `PATH`。本次在根
+  `CMakeLists.txt` 中为 Windows 共享构建设置统一运行库输出目录：模块 DLL、示例与测试都落在
+  `bin/<Config>`，`ctest` 与示例无需修改 `PATH` 即可直接运行；静态构建布局和第三方子项目输出不变，
+  安装产物仍在 `install/bin`。
+
+消费者构建与冒烟（`build/win64-py`、`build/win64-ai`）：
+
+- Python 绑定：`-DENABLE_SIMPLECOMMKITPYBIND=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON`，其余网络模块关闭；
+  pybind11 3.0.4 + CPython 3.12.2（MSVC 19.39）构建出 `_SimpleCommKitPyBle.cp312-win_amd64.pyd`，
+  同目录 CTest 3/3。直接导入扩展后：`bluetooth_enabled()=True`、1 个适配器、`adapter_scan_for(4000)`
+  返回 7 个设备、20 次构造/销毁无异常；选中 `im948-V3.05` 连接成功、MTU 512、5 个服务、断连成功。
+- Python 包层 `SimpleCommKitPyBle` 通过 `from ._SimpleCommKitPyBle import ...` 相对导入，因此 `.pyd`
+  必须位于包目录内。源码目录中存在 2026-05-25 的旧 `.pyd`（缺少 `get_version`），会遮蔽新构建；
+  本次把旧文件改名为 `.stale-20260525` 并放入新 `.pyd` 后导入通过。
+- Python 打包链路已补齐：`src/SimpleCommKitPyBle/setup.py` 用 `build_ext` 调用 CMake 构建
+  `_SimpleCommKitPyBle`，`pip wheel` 产出 `simple_comm_kit_ble-0.1.1-cp312-cp312-win_amd64.whl`
+  （含 `.pyd` 与包文件），在干净 venv 中 `--no-index` 安装后导入、适配器查询和 20 次构造/销毁通过；
+  `pip install -e src/SimpleCommKitPyBle` 的 editable 安装也已在 venv 验证。
+  同时修正 `pyproject.toml` 中 `version = {file = "../../VERSION"}` 越界读取（setuptools 拒绝访问包目录
+  外文件，会让 `pip wheel` 直接失败），改由 `setup.py` 读取仓库 `VERSION`；`requirements.txt` 移除未使用的
+  scikit-build。默认构建目录为 `build/pybind-wheel`，可用 `SIMPLECOMMKIT_PYBIND_BUILD_DIR` 覆盖。
+- C++ Fastmcpp：`-DENABLE_SIMPLECOMMKITAI_FASTMCPP=ON` 构建 `simplecommkitaible-fastmcpp.exe`
+  （含 fastmcpp 3rdparty）。stdio MCP 冒烟：`initialize` 返回 serverInfo，`tools/list` 返回 16 个工具，
+  `tools/call bluetooth_enabled` 返回 `{"enabled":true}`。
+- Python AI 版 `SimpleCommKitAiBle`（fastmcp 3.3.1、fastapi 0.136.1、uvicorn 0.47.0）：stdio MCP
+  返回 16 个工具且 `bluetooth_enabled` 成功；HTTP 服务的 `/` 健康检查与 `/adapters` 返回本机适配器
+  `00:13:25:AC:5B:CA`。
+- 上述消费者均使用静态 `SimpleCommKitBle.lib` 链接，不依赖 DLL 部署；pybind11、CPython、
+  fastmcp/fastapi/uvicorn 的分发许可未在本轮核验。
+
+真机探针：
+
+- `ble_winrt_tests --scan`：枚举到 1 个 LE 适配器且电源 On，三轮 2 秒扫描分别发现 3/3/4 个设备；
+  每轮开始/停止各一次、重复停止幂等、停止后无迟到广播事件检查通过。
+- `ble_winrt_tests --connect CC:A7:75:0D:58:F0`：单轮 15 秒扫描后两轮连接/断连重连成功，MTU 512、未配对；
+  每轮发现 5 个服务。读取 1800/2a00 返回 11 字节 `im948-V3.05`，180f/2a19 返回 1 字节 `0x54`；
+  AE30/AE02、AE30/AE04、AE3A/AE3C、180f/2a19 的 Notify 与 AE30/AE05 的 Indicate 配置/取消成功，
+  读取到 AE02/AE04/AE05/2A19 的 2 字节 CCCD（AE00/AE02 为 0 字节）。两轮共收到 30 个通知载荷，
+  取消订阅后不再分发，重连后重新订阅成功；日志 `build/winrt-connect.log`。
+- `SimpleCommKitBleCentralExample --scan-seconds 25 --device-address CC:A7:75:0D:58:F0 --im948-test`
+  （公共 C++ 接口，静态库）：两轮会话均 `[IM948 PASS]`，进程退出码 0，最终 `[IM948 TEST PASS]`。
+  每轮 AE10 Read 返回 4 字节；AE05 订阅/退订成功（指示载荷 0，需设备侧触发，不能据此宣称指示数据已验证）；
+  AE01 连续发送 17 字节 Write Command 获取保持连接/状态/采样，AE02 收到 25 字节 Notify 传感器帧
+  （包头 `11 46 00`，含时间戳与 18 字节数据，示例加速度 `[-1.5169, -0.1436, -9.6804] m/s²`，
+  欧拉角 `[-3.2355, 12.7167, -0.3516]°`）；状态读回电量 84%、3820 mV、传感器开启。
+  临时功能订阅 `0x0046` 恢复后读回原参数字节完全一致（`[IM948 RESTORE PASS]`），随后正常退订、断连和重连；
+  日志 `build/im948-test.log`。示例显式跳过未确认协议的 AE10 Write Request，未修改设备配对状态。
+
+仍未真机验收，因此 3.1/3.2 主项继续保持未整体勾选：
+
+- 权限拒绝/撤销、蓝牙关闭（radio Off）及多适配器场景：本机只有 1 个适配器，且未切换系统无线电或隐私策略。
+- 标准 Write Request 业务载荷（AE10 写协议未确认，示例主动跳过）、Indicate 实际载荷（AE05 需设备触发）。
+- 设备离线、真实连接超时、连接/发现中销毁或取消、服务变化（ServicesChanged）、解除配对。
+- 最低 Windows 10 2004 实机、Windows SDK/C++/WinRT 分发许可与发布清单核验（3.3 许可项未完成）。
+- 共享库的安装/部署布局（DLL 搜索路径）仍需由打包方案固定。

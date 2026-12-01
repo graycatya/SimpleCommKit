@@ -7,6 +7,7 @@
 - iOS 两轮 AE10 读取、AE05 配置/退订、48 个传感器包和原参数恢复通过，详情见 doc/BLE_IOS.md。
 - 各主任务包含最低系统、真实故障、其它消费者和发布许可验收，不能因基础会话通过就整项勾选。
 - 下方按日期保留实施历史，其中旧的“未实施”“SimpleBLE 保留”由本快照及平台文档更新。
+- 2026-11-30 Windows 补齐静态/动态/关闭 BLE 构建与 IM948 两轮数据会话验证，详见文末 Windows 验证记录；权限/无线电/多适配器/服务变化等故障项仍未验收。
 
 ## Android IM948 统一测试（2026-11-07）
 
@@ -45,6 +46,7 @@
 - [ ] 1.1 建立 doc/BLE_BACKENDS.md，逐项核对公共头文件，记录所有方法的平台支持、限制与错误行为。
 - [ ] 1.2 固定各平台最低系统/工具链及依赖版本，建立 doc/BLE_DEPENDENCIES.md；逐项核对许可原文、授权选择、修改和 notices，包含 libdbus。
 - [ ] 1.3 建立现有公共接口编译基线，验证 C++ 示例、Python 绑定及两类 BLE AI 消费者并记录环境。
+  - 2026-11-30 Windows 已完成 C++ 示例、Python 绑定与两类 BLE AI 消费者构建/冒烟；Linux/macOS/Android 消费者环境仍未汇总。
 
 ## 2. 内部统一后端
 
@@ -80,8 +82,12 @@
 ## 7. 迁移与集成
 
 - [ ] 7.1 移除根和模块 CMake、下载脚本及补丁中的 SimpleBLE；检索并用干净构建确认无有效下载、编译及链接路径。
-- [ ] 7.2 更新 README、BUILD、AI_DEPLOY、BLE AI README/技能参考与示例说明；检索核对架构图和依赖说明。
+- [x] 7.2 更新 README、BUILD、AI_DEPLOY、BLE AI README/技能参考与示例说明；检索核对架构图和依赖说明。
+  - 2026-11-30 检索 README/README_CN/BUILD/AI_DEPLOY/SimpleCommKitAi 及示例说明，确认无 SimpleBLE 依赖残留；
+  - README 与 README_CN 的 ASCII 架构图和 Mermaid 依赖图移除 simpleble，改为平台原生 BLE；
+  - BUILD.md 的 Windows 段补充 BLE 前置（SDK 19041+、windowsapp.lib、manifest 权限）与共享库输出布局。
 - [ ] 7.3 全平台构建 BLE、示例、Python 与 AI 消费者；记录实际结果及不可执行环境，修复兼容问题。
+  - 2026-11-30 Windows 侧 BLE、示例、Python 绑定与两类 AI 消费者构建/冒烟通过，Python wheel 与 editable 安装已补齐；其它平台待记录。
 - [ ] 7.4 完成跨后端验收和 BLE 关闭回归，核验 notices、清单及产物；逐平台记录硬件证据，未验证项明确标注。
 
 
@@ -103,6 +109,30 @@
 - [ ] 非空读写业务载荷、实际通知/指示载荷、解除配对及权限/离线/真实超时/服务变化/操作中销毁故障验收。
 
 3.2 主项保留未勾选：实现已接入，但上述完整硬件验收仍未完成。具体边界和原始结果见 doc/BLE_BACKENDS.md。
+
+## Windows 平台验证记录（2026-11-30）
+
+环境：Windows 10.0.26300 x64、MSVC 19.39.33519、SDK 10.0.26100.0、CMake 3.27.7、VS 2022 x64；1 个 LE 适配器。
+
+- [x] 静态构建 `build/win64`：BLE 库、C++ 示例、3 个 CTest 在 Debug/Release 均通过。
+- [x] 关闭 BLE 的 `build/win64-noble` 只生成 SimpleCommKitUtil，无 BLE/WinRT/windowsapp 引用与第三方下载。
+- [x] 修复共享库构建缺陷：SimpleCommKitUtil 未定义 SIMPLECOMMKIT_SHARED 导致无导出符号/无导入库、SimpleCommKitBle LNK1181；修复后 DLL、示例与 CTest 通过，示例在 PATH 含 DLL 时可扫描。
+- [x] Windows 共享构建统一运行库输出到 `bin/<Config>`，示例/测试无需修改 PATH 即可运行；静态构建布局与第三方子项目输出不变。
+- [x] 消除 canonicalUuid 的 C4244；C4819/C4251 告警保留并已记录。
+- [x] 真机扫描：1 个 LE 适配器，三轮 3/3/4 设备，开始/停止、重复停止幂等及无迟到事件通过。
+- [x] 真机连接：IM948-V3.05 两轮连接/重连，MTU 512，5 个服务，读取 2a00/2a19，CCCD 读取，Notify/Indicate 配置与取消，30 个通知载荷。
+- [x] IM948 统一两轮测试：AE10 Read 4 字节、AE05 订阅退订、AE01 17 字节 Write Command、25 字节 Notify 传感器帧、原参数读回一致、两次断连重连，退出码 0。
+- [x] Python 绑定 `build/win64-py`：pybind11 3.0.4 + CPython 3.12.2 构建 `_SimpleCommKitPyBle.cp312-win_amd64.pyd`，导入、适配器、4 秒扫描 7 设备、20 次构造/销毁、连接 IM948（MTU 512/5 服务/断连）通过；CTest 3/3。
+- [x] C++ Fastmcpp 消费者 `build/win64-ai`：构建 `simplecommkitaible-fastmcpp.exe`，stdio MCP `initialize`/`tools/list`（16 工具）/`tools/call bluetooth_enabled` 通过。
+- [x] Python AI 版 `SimpleCommKitAiBle`：stdio MCP 16 工具与 `bluetooth_enabled` 通过；HTTP `/` 与 `/adapters` 返回本机适配器。
+- [x] Python 包打包路径：新增 `setup.py` 的 `build_ext` 调 CMake 构建扩展；`pip wheel` 产出含 `.pyd` 的 wheel，干净 venv 安装导入通过；`pip install -e` 验证通过。修正 `pyproject.toml` 越界读取 `../../VERSION`，移除未使用的 scikit-build，旧 `.pyd` 遮蔽问题已定位并清理。
+- [ ] 权限拒绝/撤销、蓝牙关闭及多适配器真机场景（本机仅 1 个适配器，未切换无线电与隐私策略）。
+- [ ] Write Request 业务载荷（AE10 写协议未确认）、Indicate 实际载荷（需设备触发）。
+- [ ] 设备离线/真实超时、连接或发现中销毁/取消、服务变化、解除配对。
+- [ ] 最低 Windows 10 2004 实机与 Windows SDK/C++/WinRT 分发许可核验；共享库部署布局未固定。
+
+Windows 数据通路、消费者与 Python 打包证据已补充；故障与许可范围未完成，3.1–3.3 主项继续保持未勾选。
+1.3/7.3 的 Windows 部分已完成，其它平台消费者仍未汇总。原始日志与命令见 doc/BLE_BACKENDS.md。
 
 
 ## macOS 实施进展（2026-11-06）
