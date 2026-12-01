@@ -18,7 +18,8 @@
   - 非法代理参数返回 InvalidArgument；2026-12-01 Windows 用本地最小代理完成真实 HTTP 转发验证；
   - 2026-12-01 错误映射细分：请求前解析连接目标，解析失败 ResolveError、连接拒绝 ConnectError、
     连接超时 Timeout、握手/证书校验 TlsError；C++ `tests/http` 与 PyHttp 冒烟均验证。
-  - 代理排除沿用 libhv 对 `127.0.0.1`/`localhost` 的直连行为，已记录；HTTPS CONNECT 代理未验证。
+  - 代理排除沿用 libhv 对 `127.0.0.1`/`localhost` 的直连行为，已记录；
+    HTTPS 经代理因 libhv 无 CONNECT 支持而显式返回 NotSupported，并由 C++/PyHttp 验证不会连接代理。
 - [x] 2.3 实现有限次重定向与相对 Location 解析；验证：302 跟随、循环超过上限报
   RedirectError，`follow_redirects=false` 返回原始 302。
 - [x] 2.4 实现 `OnChunk` 流式接收与分块传输；验证：分块响应逐块到达，`last=true` 只出现一次，
@@ -49,7 +50,7 @@
   - 2026-12-01 HTTP-only 构建 ctest 1/1；示例与 Python 绑定分别构建并运行；
     OpenSSL TLS 测试通过，AppleTLS 握手失败已记录。
   - 2026-12-01 Windows x64 构建、ctest 1/1、示例与 PyHttp 回环验证通过，详见 doc/HTTP.md；
-    Linux 与 Windows TLS/代理仍未执行，保留 CI/目标机验收。
+    Linux 构建仍未执行；Windows TLS/代理已完成（见第 6 节）。
 
 ## 6. Windows 验证（2026-12-01）
 
@@ -61,4 +62,5 @@
 - [x] Windows 共享库构建：`SimpleCommKitHttp.dll`/`SimpleCommKitUtil.dll` 与测试、示例同目录，`ctest` 1/1 且示例正常。
 - [x] Windows 真实代理：本地最小 HTTP 代理验证 `request.proxy` 实际转发；记录 libhv 对 127.0.0.1/localhost 的直连旁路。
 - [x] 连接/TLS 错误细分：`ResolveError`/`ConnectError`/`Timeout`/`TlsError` 已实现并由 C++ 与 PyHttp 测试覆盖。
-- [ ] HTTPS CONNECT 代理、最低 Windows 10 2004、Linux 完整构建及 libhv 许可核验。
+- [x] HTTPS + 代理：显式返回 `NotSupported`，C++ 测试与 PyHttp 冒烟确认不会连接代理或以明文降级。
+- [ ] 最低 Windows 10 2004、Linux 完整构建及 libhv 许可核验。

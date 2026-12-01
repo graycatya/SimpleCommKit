@@ -204,6 +204,12 @@ private:
                 error = ErrorCodes::SimpleCommKitHttpInvalidArgument;
                 return false;
             }
+            if (outgoing.IsHttps() && !proxy.empty()) {
+                // libhv's built-in client does not implement CONNECT tunnelling;
+                // sending an HTTPS URL through a proxy would go out in plaintext.
+                error = ErrorCodes::SimpleCommKitHttpNotSupported;
+                return false;
+            }
             const std::string& connectHost = proxy.empty() ? outgoing.host : proxyHost;
             const int connectPort = proxy.empty() ? outgoing.port : proxyPort;
             if (!HttpDetail::resolveHost(connectHost, connectPort)) {

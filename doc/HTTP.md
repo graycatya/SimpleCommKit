@@ -116,7 +116,7 @@ ServerStartError、ServerStopError、NotSupported、RedirectError 和 Busy。
 
 - 目标或代理主机名无法解析 → `SimpleCommKitHttpResolveError`（请求前先解析连接目标）。
 - 连接被拒绝、主机/网络不可达 → `SimpleCommKitHttpConnectError`；连接超时 → `Timeout`。
-- HTTPS 握手或证书校验失败 → `SimpleCommKitHttpTlsError`；未编译 TLS 后端时 → `NotSupported`。
+- HTTPS 握手或证书校验失败 → `SimpleCommKitHttpTlsError`；未编译 TLS 后端或 HTTPS 经代理时 → `NotSupported`。
 - 参数、代理 URL 或 URL 格式错误 → `InvalidArgument`；重定向超限 → `RedirectError`。
 - 响应解析/状态异常 → `ResponseError`；其它请求阶段失败 → `RequestError`。
 
@@ -127,10 +127,12 @@ ServerStartError、ServerStopError、NotSupported、RedirectError 和 Busy。
 - 超时由 libhv 按秒处理，毫秒参数向上取整。
 - 取消通过关闭底层连接实现，DNS/TLS 握手阶段可能延迟感知。
 - 代理实现基于 libhv：请求主机恰为 `127.0.0.1` 或 `localhost` 时 libhv 强制直连（本机回环联调可用
-  `localhost.` 等别名绕过）；HTTPS 经代理的 CONNECT 流程尚未验证。
+  `localhost.` 等别名绕过）；HTTPS 目标不支持经代理转发（libhv 内置客户端不实现 CONNECT），
+  传入 `proxy` 的 HTTPS 请求返回 `NotSupported`，不会降级为明文发送。
 - 未实现 multipart 构造、cookie jar、自动认证和压缩。
 - libhv 的 CMake 会把 TLS 配置写入源码树 `3rdparty/libhv/hconfig.h`。切换
-  `WITH_SIMPLECOMMKIT_OPENSSL` 后，其它旧构建目录可能因配置不一致需要重新配置。
+  `WITH_SIMPLECOMMKIT_OPENSSL` 后必须先在目标构建目录重新运行一次 CMake 配置，否则会因
+  hconfig.h 与缓存不一致出现 `openssl/ssl.h` 找不到或反向的链接错误。
 
 ## Windows 验证（2026-12-01）
 
@@ -155,7 +157,8 @@ Visual Studio 17 2022 生成器、x64 Release。
   无需修改 `PATH`，`ctest` 1/1 通过且示例退出码 0。
 - 代理：用本地最小 HTTP 代理（`build/win64-http-py/proxy_smoke.py`）验证真实转发，
   `request.proxy` 命中代理 1 次并返回预期响应。由于 libhv 对 `127.0.0.1`/`localhost` 强制直连，
-  联调使用 `localhost.` 作为目标主机。
+  联调使用 `localhost.` 作为目标主机。HTTPS + 代理在 TLS 构建下返回 `NotSupported` 且不会连接代理
+  （`build/win64-http-tls/connect_proxy_smoke.py`），避免请求以明文发往代理。
 - 错误映射：连接拒绝 → `ConnectError`、未知域名 → `ResolveError`、自签证书校验失败 → `TlsError`，
   由 C++ `tests/http`（含 TLS 用例）与 PyHttp 冒烟共同覆盖。
-- 未验证：HTTPS 经代理的 CONNECT、最低 Windows 10 2004、Linux 完整构建以及 libhv 分发许可核验。
+- 未验证：最低 Windows 10 2004、Linux 完整构建以及 libhv 分发许可核验。

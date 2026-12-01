@@ -115,6 +115,15 @@ void run() {
     CHECK(!client.request(badProxy, response));
     CHECK(error.load() == ErrorCodes::SimpleCommKitHttpInvalidArgument);
 
+    // libhv has no CONNECT tunnelling: HTTPS through a proxy must fail instead
+    // of silently sending the request in plaintext.
+    error.store(0);
+    SimpleCommKitHttpRequest httpsProxy;
+    httpsProxy.url = "https://127.0.0.1:18081/hello";
+    httpsProxy.proxy = "http://127.0.0.1:1";
+    CHECK(!client.request(httpsProxy, response));
+    CHECK(error.load() == ErrorCodes::SimpleCommKitHttpNotSupported);
+
     error.store(0);
     SimpleCommKitHttpRequest invalid;
     invalid.url = "not-a-url";
