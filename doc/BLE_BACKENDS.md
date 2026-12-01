@@ -93,6 +93,28 @@ Python 扩展使用 `-DENABLE_SIMPLECOMMKITPYBIND=ON -DCMAKE_POSITION_INDEPENDEN
 最低系统、权限/无线电故障、真实超时、服务变化与解除配对等验收状态仍以各平台章节为准；
 “支持”不代表这些场景已完成验收。
 
+## 跨平台构建与消费者证据（2026-12-01）
+
+下表汇总构建产物、自动化测试、示例、Python/AI 消费者与真机证据。“未验证”表示缺少目标环境或
+尚未执行，不因其它平台通过而视为通过。详细日志与边界见各平台章节。
+
+| 平台 | 构建与产物 | 自动化测试 | C++ 示例 | Python 绑定 | BLE AI 消费者 | 真机证据 | 主要未验项 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Windows 10.0.26300 x64 | 静态 Debug/Release、共享 DLL、关闭 BLE 最小构建；MSVC 19.39 / SDK 26100 | 4/4（公共契约、公共头、WinRT 专项、Android 扫描状态） | 构建、扫描、IM948 两轮 | 扩展构建、导入、扫描、连接 IM948 | fastmcpp 16 工具；Python MCP/HTTP | IM948-V3.05：两轮 AE10 / Write Command / Notify / 参数恢复 | 权限与关蓝牙、多适配器、Write Request 载荷、Indicate 载荷、解除配对、服务变化、最低系统、SDK 许可 |
+| Linux | 静态/动态、示例、Python 扩展；GNU 15.2 / libdbus 1.16.2 | 公共契约、假后端、BlueZ 模拟通过 | 构建、扫描 | 扩展构建、模拟会话 | 未验证 | GO 3S：连接、6 个服务、读取 2A00、Notify、断连 | 权限拒绝、多适配器、BlueZ 重启、真实超时、AI 端到端 |
+| macOS 26.6 arm64 | 静态/动态、示例、Python 3.12 扩展 | 公共契约、CoreBluetooth 模拟会话 | 构建；IM948 两轮 | 导入、构造/销毁 | 未验证 | IM948-V3.05：两次连接、23 个 25 字节包、参数恢复 | Intel / 最低系统、真实授权成功、故障场景、签名打包、SDK 许可 |
+| iOS 15+ | 真机 arm64 静态/动态库、模拟器 App/库、签名 App | 模拟器启动与 NotSupported 检查 | UIKit App，复用统一 IM948 探针 | 不支持（平台未提供） | 不支持（平台未提供） | iPhone XR / iOS 18.7.9：两轮 IM948、48 个包、参数恢复 | 权限/电源/前后台故障、最低 iOS、生产打包、SDK 许可 |
+| Android API 23+ | 两个 ABI 共享库、Kotlin AAR、签名测试 APK | 主机扫描/契约测试 | 探针 APK | 不支持（平台未提供） | 不支持（平台未提供） | CLS-AL00 / Android 12：两轮 IM948、PHY 读取与切换 | 权限/蓝牙切换、其它版本、Write Request/Indicate 载荷、生产分发 |
+
+产物与 notices：
+
+- 安装规则包含模块库、公共头和 `share/licenses/SimpleCommKitBle`；Linux 额外安装 libdbus 版权原文
+  与依赖说明。Windows 链接系统 `windowsapp.lib`，不复制或分发 SDK；SDK/C++/WinRT 许可核验未完成。
+- Apple 与 Android 只使用系统 SDK / 框架，不捆绑 SDK；签名、打包与分发条款核验未完成。
+- Python wheel 仅在 Windows 验证（`pip wheel` + 干净 venv 安装）；Linux/macOS wheel 与 auditwheel
+  修复未执行。
+- 构建通过不等于硬件验收：上表“主要未验项”中的故障、最低系统与许可范围仍需逐项完成。
+
 ## 内部架构（公共层，2026-12-01）
 
 - 公共头只暴露值类型、枚举与 `SimpleCommKitBleCentral`；对象仅持有 `unique_ptr<Private>`，
@@ -260,7 +282,8 @@ API 依据：[微软 GATT 客户端示例](https://github.com/microsoft/Windows-
 ## macOS CoreBluetooth 实施记录（2026-11-06）
 
 `ENABLE_SIMPLECOMMKIT_BLE=ON` 在 Darwin 上选择 Objective-C++ ARC 后端，仅链接系统
-CoreBluetooth / Foundation；不下载或链接 SimpleBLE。iOS 和 Mac Catalyst 尚未接入。
+CoreBluetooth / Foundation；不下载或链接 SimpleBLE。iOS 复用同一后端（见 [BLE_IOS.md](BLE_IOS.md)），
+Mac Catalyst 尚未验收。
 构建基线为 macOS 10.15+（Apple Silicon 为 11+）、C++17、CMake 3.21+、带对应 SDK 的 Xcode。
 本机证据：macOS 26.6.2 arm64、Xcode 26.6、Apple Clang 21.0.0、macOS SDK 26.5、CMake 4.3.0。
 最低系统仅是编译目标，尚未在旧版系统运行验收。

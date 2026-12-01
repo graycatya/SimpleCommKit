@@ -8,6 +8,8 @@
 - 各主任务包含最低系统、真实故障、其它消费者和发布许可验收，不能因基础会话通过就整项勾选。
 - 下方按日期保留实施历史，其中旧的“未实施”“SimpleBLE 保留”由本快照及平台文档更新。
 - 2026-11-30 Windows 补齐静态/动态/关闭 BLE 构建与 IM948 两轮数据会话验证，详见文末 Windows 验证记录；权限/无线电/多适配器/服务变化等故障项仍未验收。
+- 2026-12-01 完成 2.4、1.1、7.1，并汇总跨平台构建/消费者/真机证据矩阵；4.x/5.x/6.x、1.2/1.3、
+  7.3/7.4 仍缺硬件故障、AI 消费者与分发许可证据。
 
 ## Android IM948 统一测试（2026-11-07）
 
@@ -49,6 +51,8 @@
 - [ ] 1.2 固定各平台最低系统/工具链及依赖版本，建立 doc/BLE_DEPENDENCIES.md；逐项核对许可原文、授权选择、修改和 notices，包含 libdbus。
 - [ ] 1.3 建立现有公共接口编译基线，验证 C++ 示例、Python 绑定及两类 BLE AI 消费者并记录环境。
   - 2026-11-30 Windows 已完成 C++ 示例、Python 绑定与两类 BLE AI 消费者构建/冒烟；Linux/macOS/Android 消费者环境仍未汇总。
+  - 2026-12-01 证据已汇总到 doc/BLE_BACKENDS.md「跨平台构建与消费者证据」；Linux/macOS 的 BLE AI
+    消费者与 Android/iOS 的 Python/AI 仍无证据，因此保留未勾选。
 
 ## 2. 内部统一后端
 
@@ -99,7 +103,12 @@
   - BUILD.md 的 Windows 段补充 BLE 前置（SDK 19041+、windowsapp.lib、manifest 权限）与共享库输出布局。
 - [ ] 7.3 全平台构建 BLE、示例、Python 与 AI 消费者；记录实际结果及不可执行环境，修复兼容问题。
   - 2026-11-30 Windows 侧 BLE、示例、Python 绑定与两类 AI 消费者构建/冒烟通过，Python wheel 与 editable 安装已补齐；其它平台待记录。
+  - 2026-12-01 跨平台结果与“不支持/未验证”环境已汇总到 doc/BLE_BACKENDS.md；Linux/macOS 的 AI
+    消费者、iOS/Android 的 Python/AI 仍未执行，保留未勾选。
 - [ ] 7.4 完成跨后端验收和 BLE 关闭回归，核验 notices、清单及产物；逐平台记录硬件证据，未验证项明确标注。
+  - 2026-12-01 跨平台构建/消费者/真机证据与 notices、产物清单已写入 doc/BLE_BACKENDS.md；
+    BLE 关闭回归（`build/win64-noble`、`build/clean-noble`）通过。
+  - 权限/无线电/服务变化等硬件故障、最低系统与 SDK 分发许可仍未完成，保留未勾选。
 
 
 ## Windows 3.1 实施进展（2026-11-05）
