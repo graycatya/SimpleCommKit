@@ -120,6 +120,22 @@ const std::unordered_map<ErrorCode, std::string> SimpleCommKitErrorMap::error_de
     {ErrorCodes::SimpleCommKitMqttSubscribeError, "SimpleCommKitMqtt subscribe error"},
     {ErrorCodes::SimpleCommKitMqttUnsubscribeError, "SimpleCommKitMqtt unsubscribe error"},
     {ErrorCodes::SimpleCommKitMqttTlsError, "SimpleCommKitMqtt TLS error"},
+
+    // ---- SimpleCommKitHttp ----
+    {ErrorCodes::SimpleCommKitHttpSuccess, "SimpleCommKitHttp success"},
+    {ErrorCodes::SimpleCommKitHttpInvalidArgument, "SimpleCommKitHttp invalid argument"},
+    {ErrorCodes::SimpleCommKitHttpResolveError, "SimpleCommKitHttp resolve error"},
+    {ErrorCodes::SimpleCommKitHttpConnectError, "SimpleCommKitHttp connect error"},
+    {ErrorCodes::SimpleCommKitHttpTimeout, "SimpleCommKitHttp timeout"},
+    {ErrorCodes::SimpleCommKitHttpCancelled, "SimpleCommKitHttp cancelled"},
+    {ErrorCodes::SimpleCommKitHttpRequestError, "SimpleCommKitHttp request error"},
+    {ErrorCodes::SimpleCommKitHttpResponseError, "SimpleCommKitHttp response error"},
+    {ErrorCodes::SimpleCommKitHttpTlsError, "SimpleCommKitHttp TLS error"},
+    {ErrorCodes::SimpleCommKitHttpServerStartError, "SimpleCommKitHttp server start error"},
+    {ErrorCodes::SimpleCommKitHttpServerStopError, "SimpleCommKitHttp server stop error"},
+    {ErrorCodes::SimpleCommKitHttpNotSupported, "SimpleCommKitHttp not supported"},
+    {ErrorCodes::SimpleCommKitHttpRedirectError, "SimpleCommKitHttp redirect error"},
+    {ErrorCodes::SimpleCommKitHttpBusy, "SimpleCommKitHttp busy"},
 };
 
 std::string SimpleCommKitErrorMap::GetErrorDescription(ErrorCode error_code) {

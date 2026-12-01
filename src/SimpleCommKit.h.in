@@ -8,7 +8,8 @@
 //   ENABLE_SIMPLECOMMKIT_BLE,             ENABLE_SIMPLECOMMKIT_HID,
 //   ENABLE_SIMPLECOMMKIT_USB,             ENABLE_SIMPLECOMMKIT_SERIALPORT,
 //   ENABLE_SIMPLECOMMKIT_TCP,             ENABLE_SIMPLECOMMKIT_UDP,
-//   ENABLE_SIMPLECOMMKIT_WEBSOCKET,       ENABLE_SIMPLECOMMKIT_MQTTCLIENT
+//   ENABLE_SIMPLECOMMKIT_WEBSOCKET,       ENABLE_SIMPLECOMMKIT_HTTP,
+//   ENABLE_SIMPLECOMMKIT_MQTTCLIENT
 // ============================================================================
 
 // ============================================================================

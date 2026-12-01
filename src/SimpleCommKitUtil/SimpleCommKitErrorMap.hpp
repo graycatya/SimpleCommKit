@@ -22,6 +22,7 @@ enum class ModuleID : uint8_t {
     SimpleCommKitUdp = 5,         // UDP module
     SimpleCommKitWebSocket = 6,   // WebSocket module
     SimpleCommKitMqtt = 7,         // MQTT module
+    SimpleCommKitHttp = 8,         // HTTP module
     SimpleCommKitMaxModule = 0xFF
 };
 
@@ -158,6 +159,22 @@ namespace ErrorCodes {
     constexpr ErrorCode SimpleCommKitMqttSubscribeError     = MAKE_ERROR_CODE(ModuleID::SimpleCommKitMqtt, ErrorType::SimpleCommKitError, 0, 5);
     constexpr ErrorCode SimpleCommKitMqttUnsubscribeError   = MAKE_ERROR_CODE(ModuleID::SimpleCommKitMqtt, ErrorType::SimpleCommKitError, 0, 6);
     constexpr ErrorCode SimpleCommKitMqttTlsError           = MAKE_ERROR_CODE(ModuleID::SimpleCommKitMqtt, ErrorType::SimpleCommKitError, 0, 7);
+
+    // SimpleCommKitHttp module error codes
+    constexpr ErrorCode SimpleCommKitHttpSuccess            = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitSuccess, 0, 0);
+    constexpr ErrorCode SimpleCommKitHttpInvalidArgument    = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 1);
+    constexpr ErrorCode SimpleCommKitHttpResolveError       = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 2);
+    constexpr ErrorCode SimpleCommKitHttpConnectError       = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 3);
+    constexpr ErrorCode SimpleCommKitHttpTimeout            = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 4);
+    constexpr ErrorCode SimpleCommKitHttpCancelled          = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 5);
+    constexpr ErrorCode SimpleCommKitHttpRequestError       = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 6);
+    constexpr ErrorCode SimpleCommKitHttpResponseError      = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 7);
+    constexpr ErrorCode SimpleCommKitHttpTlsError           = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 8);
+    constexpr ErrorCode SimpleCommKitHttpServerStartError   = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 9);
+    constexpr ErrorCode SimpleCommKitHttpServerStopError    = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 10);
+    constexpr ErrorCode SimpleCommKitHttpNotSupported       = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 11);
+    constexpr ErrorCode SimpleCommKitHttpRedirectError      = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 12);
+    constexpr ErrorCode SimpleCommKitHttpBusy               = MAKE_ERROR_CODE(ModuleID::SimpleCommKitHttp, ErrorType::SimpleCommKitError, 0, 13);
 }
 
 // Error code resolver — 符号由编译库导出

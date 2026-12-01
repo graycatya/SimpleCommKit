@@ -49,6 +49,7 @@ option(ENABLE_SIMPLECOMMKITPYBIND "Enable SimpleCommKitPyBind" OFF)
 option(ENABLE_SIMPLECOMMKITAI_FASTMCPP "Enable SimpleCommKitAiFastmcpp" OFF)
 option(ENABLE_SIMPLECOMMKIT_BLE "Enable SimpleCommKitBle" OFF)
 option(SIMPLECOMMKIT_BLE_TESTS "Build native BLE contract tests" OFF)
+option(SIMPLECOMMKIT_HTTP_TESTS "Build HTTP integration tests" OFF)
 option(SIMPLECOMMKIT_IOS_BLE_PROBE "Build the foreground iOS BLE test App" OFF)
 option(ENABLE_SIMPLECOMMKIT_HID "Enable SimpleCommKitHid" OFF)
 option(ENABLE_SIMPLECOMMKIT_USB "Enable SimpleCommKitUsb" OFF)
@@ -56,6 +57,7 @@ option(ENABLE_SIMPLECOMMKIT_SERIALPORT "Enable SimpleCommKitSerialPort" OFF)
 option(ENABLE_SIMPLECOMMKIT_TCP "Enable SimpleCommKitTcp" ON)
 option(ENABLE_SIMPLECOMMKIT_UDP "Enable SimpleCommKitUdp" ON)
 option(ENABLE_SIMPLECOMMKIT_WEBSOCKET "Enable SimpleCommKitWebSocket" ON)
+option(ENABLE_SIMPLECOMMKIT_HTTP "Enable SimpleCommKitHttp" ON)
 option(ENABLE_SIMPLECOMMKIT_MQTTCLIENT "Enable SimpleCommKitMqttClient" OFF)
 option(WITH_SIMPLECOMMKIT_OPENSSL "Enable OpenSSL" OFF)
 
@@ -151,6 +153,7 @@ set(SRC_MODULES
     SimpleCommKitTcp
     SimpleCommKitUdp
     SimpleCommKitWebSocket
+    SimpleCommKitHttp
     SimpleCommKitMqttClient
 )
 
@@ -172,6 +175,7 @@ if(ENABLE_SIMPLECOMMKITPYBIND)
                             SimpleCommKitPyTcp
                             SimpleCommKitPyUdp
                             SimpleCommKitPyWebSocket
+                            SimpleCommKitPyHttp
                             SimpleCommKitPyMqttClient
                           )
 endif()
@@ -202,6 +206,7 @@ set(MODULE_EXAMPLES_MAPPING
     SimpleCommKitUdp:SimpleCommKitUdpServerExample
     SimpleCommKitWebSocket:SimpleCommKitWebSocketClientExample
     SimpleCommKitWebSocket:SimpleCommKitWebSocketServerExample
+    SimpleCommKitHttp:SimpleCommKitHttpExample
     SimpleCommKitMqttClient:SimpleCommKitMqttClientExample
 )
 
@@ -280,6 +285,7 @@ endif()
 if(ENABLE_SIMPLECOMMKIT_TCP OR
    ENABLE_SIMPLECOMMKIT_UDP OR
    ENABLE_SIMPLECOMMKIT_WEBSOCKET OR
+   ENABLE_SIMPLECOMMKIT_HTTP OR
    ENABLE_SIMPLECOMMKIT_MQTTCLIENT)
 else()
     list(REMOVE_ITEM 3RDPARTY_ZIPS
@@ -337,6 +343,17 @@ else()
 endif()
 
 
+if(ENABLE_SIMPLECOMMKIT_HTTP)
+else()
+    list(REMOVE_ITEM SRC_MODULES
+        SimpleCommKitHttp
+        SimpleCommKitPyHttp
+    )
+    list(REMOVE_ITEM MODULE_EXAMPLES_MAPPING
+      SimpleCommKitHttp:SimpleCommKitHttpExample
+    )
+endif()
+
 if(ENABLE_SIMPLECOMMKIT_MQTTCLIENT)
     set(WITH_MQTT ON CACHE BOOL "Enable MQTT protocol in libhv" FORCE)
 else()
@@ -385,6 +402,7 @@ set(SIMPLE_COMMKIT_MODULE_HEADER_MAP
     SimpleCommKitTcp:SimpleCommKitTcp.h
     SimpleCommKitUdp:SimpleCommKitUdp.h
     SimpleCommKitWebSocket:SimpleCommKitWebSocket.h
+    SimpleCommKitHttp:SimpleCommKitHttp.h
     SimpleCommKitMqttClient:SimpleCommKitMqttClient.h
 )
 
@@ -482,6 +500,14 @@ endif()
 if(SIMPLECOMMKIT_BLE_TESTS)
     enable_testing()
     add_subdirectory(tests/ble)
+endif()
+
+if(SIMPLECOMMKIT_HTTP_TESTS)
+    if(NOT ENABLE_SIMPLECOMMKIT_HTTP)
+        message(FATAL_ERROR "SIMPLECOMMKIT_HTTP_TESTS requires ENABLE_SIMPLECOMMKIT_HTTP=ON")
+    endif()
+    enable_testing()
+    add_subdirectory(tests/http)
 endif()
 
 if(SIMPLECOMMKIT_IOS_BLE_PROBE)

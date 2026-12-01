@@ -37,7 +37,10 @@
 | **SimpleCommKitTcp** | TCP 网络 | Client + Server |
 | **SimpleCommKitUdp** | UDP 网络 | Client + Server |
 | **SimpleCommKitWebSocket** | WebSocket | Client + Server |
+| **SimpleCommKitHttp** | HTTP / HTTPS | Client + Server |
 | **SimpleCommKitMqttClient** | MQTT IoT | Pub/Sub Client |
+
+HTTP 客户端/服务端、TLS、重定向、代理与流式响应见 [HTTP 模块文档](doc/HTTP.md)。
 
 ---
 

@@ -39,7 +39,10 @@
 | **SimpleCommKitTcp** | TCP Networking | Client + Server |
 | **SimpleCommKitUdp** | UDP Networking | Client + Server |
 | **SimpleCommKitWebSocket** | WebSocket | Client + Server |
+| **SimpleCommKitHttp** | HTTP / HTTPS | Client + Server |
 | **SimpleCommKitMqttClient** | MQTT IoT | Pub/Sub Client |
+
+HTTP client/server, TLS, redirects, proxy and streaming are documented in [HTTP module](doc/HTTP.md).
 
 ---
 

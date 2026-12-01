@@ -90,6 +90,7 @@
 | `ENABLE_SIMPLECOMMKIT_TCP` | `ON` | TCP 网络模块（Client + Server） |
 | `ENABLE_SIMPLECOMMKIT_UDP` | `ON` | UDP 网络模块（Client + Server） |
 | `ENABLE_SIMPLECOMMKIT_WEBSOCKET` | `ON` | WebSocket 模块（Client + Server） |
+| `ENABLE_SIMPLECOMMKIT_HTTP` | `ON` | HTTP/HTTPS 模块（Client + Server，基于 libhv） |
 | `ENABLE_SIMPLECOMMKIT_MQTTCLIENT` | `OFF` | MQTT 客户端模块 |
 
 ### 扩展选项
@@ -97,7 +98,8 @@
 | 选项 | 默认值 | 说明 |
 |------|--------|------|
 | `ENABLE_SIMPLECOMMKITPYBIND` | `OFF` | 启用 Python 绑定（pybind11），为每个协议模块生成 Python 扩展 |
-| `WITH_SIMPLECOMMKIT_OPENSSL` | `OFF` | 启用 OpenSSL / TLS 支持（应用于 TCP、WebSocket、MQTT 及 Fastmcpp） |
+| `WITH_SIMPLECOMMKIT_OPENSSL` | `OFF` | 启用 OpenSSL / TLS 支持（应用于 TCP、WebSocket、MQTT、HTTP 及 Fastmcpp） |
+| `SIMPLECOMMKIT_HTTP_TESTS` | `OFF` | 构建 HTTP 集成测试（需要 `ENABLE_SIMPLECOMMKIT_HTTP=ON`） |
 
 ### 代理选项
 

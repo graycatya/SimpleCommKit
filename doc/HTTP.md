@@ -1,0 +1,124 @@
+# HTTP 模块
+
+`SimpleCommKitHttp` 提供 HTTP/HTTPS 客户端与服务端，基于仓库内置的 libhv，公共 API 风格
+与 `SimpleCommKitTcpClient` / `SimpleCommKitTcpServer` 一致。
+
+启用方式：
+
+```bash
+cmake -S . -B build -DENABLE_SIMPLECOMMKIT_HTTP=ON
+cmake --build build --parallel
+```
+
+HTTPS 需要 TLS 后端；Linux 使用 `-DWITH_SIMPLECOMMKIT_OPENSSL=ON`，Darwin 默认使用
+AppleTLS。当前实测：OpenSSL 构建下自签证书握手通过；AppleTLS 构建握手失败，macOS 上
+建议同样启用 OpenSSL。
+
+## 客户端
+
+```cpp
+#include <SimpleCommKitHttp/SimpleCommKitHttp.h>
+using namespace SimpleCommKit;
+
+SimpleCommKitHttpClient client;
+client.setCallback_OnError([](ErrorCode code) {
+    // 错误码可交给 SimpleCommKitErrorMap::GetErrorDescription
+});
+
+SimpleCommKitHttpResponse response;
+if (client.get("https://example.com/api", response)) {
+    // response.status_code / headers / body
+}
+
+client.post("https://example.com/echo", {1, 2, 3},
+            "application/octet-stream", response);
+```
+
+### 重定向、代理、超时
+
+```cpp
+SimpleCommKitHttpRequest request;
+request.url = "https://example.com/redirect";
+request.timeout_ms = 2000;          // 后端按秒向上取整
+request.max_redirects = 3;          // 0 表示不跟随
+request.proxy = "http://127.0.0.1:8080";
+request.headers["Authorization"] = "Bearer token";
+client.request(request, response);
+```
+
+重定向规则：301/302/303 的 POST 改为 GET 并移除 body；307/308 保持方法和 body；
+超过 `max_redirects` 报告 `SimpleCommKitHttpRedirectError`。
+
+### 流式响应
+
+```cpp
+client.setCallback_OnChunk([](const std::vector<uint8_t>& data, bool last) {
+    if (!data.empty()) { /* 处理分块 */ }
+    if (last) { /* 结束 */ }
+});
+client.get("https://example.com/large", response);
+// 流式模式下 response.body 为空
+```
+
+### 异步与取消
+
+```cpp
+client.setCallback_OnResponse([](const SimpleCommKitHttpResponse& response) {});
+client.setCallback_OnError([](ErrorCode code) {});
+client.requestAsync(request);
+client.cancel();   // best-effort，关闭底层连接
+```
+
+同一实例同时只允许一个在途请求；重复调用返回 false 并报告 `SimpleCommKitHttpBusy`。
+
+## 服务端
+
+```cpp
+SimpleCommKitHttpServer server;
+server.setCallback_OnRequest([](const SimpleCommKitHttpServerRequest& request,
+                                SimpleCommKitHttpServerResponse& response) {
+    if (request.path == "/stream") {
+        response.setHeader("Content-Type", "text/plain");
+        response.write("part-1;");
+        response.write("part-2");
+        response.end();
+    } else if (request.path == "/hello") {
+        response.send(200, {{"Content-Type", "text/plain"}}, {'h', 'i'});
+    } else {
+        response.send(404, {}, {});
+    }
+});
+server.start(8080);   // 0.0.0.0:8080
+// ...
+server.stop();
+```
+
+- 回调运行在 libhv 工作线程，不要在其中销毁 server。
+- `write()` 使用 chunked 编码，首次写入自动发送状态和头部。
+- `send()` 一次性返回完整响应，自动补 Content-Length（空响应使用空 chunked）。
+- 启用 TLS 前调用 `enableTls()`，服务器只监听 HTTPS 端口：
+
+```cpp
+SimpleCommKitHttpTlsSetting tls;
+tls.crt_file = "server.crt";
+tls.key_file = "server.key";
+server.enableTls(tls);
+server.start(8443);
+```
+
+## 错误码
+
+新增 `ModuleID::SimpleCommKitHttp`，错误码包括 InvalidArgument、ResolveError、
+ConnectError、Timeout、Cancelled、RequestError、ResponseError、TlsError、
+ServerStartError、ServerStopError、NotSupported、RedirectError 和 Busy。
+
+## 限制
+
+- 只支持 HTTP/1.1，不支持 HTTP/2、HTTP/3、WebSocket 升级和缓存。
+- 响应头部使用 map，重复头部会被合并；需要重复头部的场景尚未支持。
+- 超时由 libhv 按秒处理，毫秒参数向上取整。
+- 取消通过关闭底层连接实现，DNS/TLS 握手阶段可能延迟感知。
+- 代理实现基于 libhv；当前只验证了非法代理参数，真实代理服务器联调待补。
+- 未实现 multipart 构造、cookie jar、自动认证和压缩。
+- libhv 的 CMake 会把 TLS 配置写入源码树 `3rdparty/libhv/hconfig.h`。切换
+  `WITH_SIMPLECOMMKIT_OPENSSL` 后，其它旧构建目录可能因配置不一致需要重新配置。
