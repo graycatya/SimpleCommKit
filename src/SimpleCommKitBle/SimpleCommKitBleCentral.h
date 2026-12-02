@@ -53,6 +53,8 @@ struct SimpleCommKitBlePeripheral {
     SimpleCommKitBlePeripheralAddressType address_type;
     int16_t rssi;
     std::map<uint16_t, std::vector<uint8_t>> manufacturer;
+    // 广播中的服务 UUID 列表（AD type 0x02/0x03），已规范化为大写字符串。
+    std::vector<std::string> service_uuids;
 };
 
 struct SimpleCommKitBleCharacteristic {

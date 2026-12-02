@@ -321,7 +321,7 @@ Java_org_simplecommkit_ble_NativeBle_nativeInitialize(JNIEnv* env, jclass type) 
 extern "C" JNIEXPORT void JNICALL
 Java_org_simplecommkit_ble_NativeBle_nativeAdvertisement(JNIEnv* env, jclass,
     jlong handle, jlong epoch, jstring address, jstring name, jint rssi,
-    jintArray companies, jobjectArray manufacturer) {
+    jintArray companies, jobjectArray manufacturer, jobjectArray service_uuids) {
     using namespace SimpleCommKit;
     using namespace SimpleCommKit::Ble;
     using namespace SimpleCommKit::Ble::AndroidDetail;
@@ -341,6 +341,19 @@ Java_org_simplecommkit_ble_NativeBle_nativeAdvertisement(JNIEnv* env, jclass,
             data.resize(env->GetArrayLength(bytes));
             env->GetByteArrayRegion(bytes, 0, static_cast<jsize>(data.size()), reinterpret_cast<jbyte*>(data.data()));
             env->DeleteLocalRef(bytes);
+        }
+        if (service_uuids) {
+            const jsize uuidCount = env->GetArrayLength(service_uuids);
+            for (jsize i = 0; i < uuidCount; ++i) {
+                auto item = static_cast<jstring>(env->GetObjectArrayElement(service_uuids, i));
+                if (!item) continue;
+                const char* text = env->GetStringUTFChars(item, nullptr);
+                if (text) {
+                    p.value.service_uuids.emplace_back(text);
+                    env->ReleaseStringUTFChars(item, text);
+                }
+                env->DeleteLocalRef(item);
+            }
         }
         if (env->ExceptionCheck()) return;
         state->advertisement(static_cast<uint64_t>(epoch), std::move(p));

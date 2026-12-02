@@ -33,7 +33,7 @@ class NativeBle(private val handle: Long) {
         @JvmStatic private external fun nativeInitialize()
         @JvmStatic private external fun nativeAdvertisement(
             handle: Long, epoch: Long, address: String, name: String, rssi: Int,
-            companies: IntArray, manufacturer: Array<ByteArray>
+            companies: IntArray, manufacturer: Array<ByteArray>, serviceUuids: Array<String>
         )
         @JvmStatic private external fun nativeScanFailed(handle: Long, epoch: Long, reason: Int)
         @JvmStatic private external fun nativeCancelled(handle: Long): Boolean
@@ -339,9 +339,13 @@ class NativeBle(private val handle: Long) {
                     val count = data?.size() ?: 0
                     val companies = IntArray(count) { data!!.keyAt(it) }
                     val bytes = Array(count) { data!!.valueAt(it).clone() }
+                    val serviceUuids = record?.serviceUuids
+                        ?.map { it.uuid.toString().uppercase() }?.toTypedArray()
+                        ?: emptyArray()
                     try {
                         nativeAdvertisement(handle, scanEpoch, result.device.address,
-                            record?.deviceName.orEmpty(), result.rssi, companies, bytes)
+                            record?.deviceName.orEmpty(), result.rssi, companies, bytes,
+                            serviceUuids)
                     } catch (_: SecurityException) {
                         try { stopScan() } catch (_: RuntimeException) { }
                         nativeScanFailed(handle, scanEpoch, -1)

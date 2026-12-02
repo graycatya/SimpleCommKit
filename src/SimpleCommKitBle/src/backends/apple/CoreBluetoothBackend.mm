@@ -487,6 +487,9 @@ using namespace SimpleCommKit;
         const uint16_t company = payload[0] | (uint16_t(payload[1]) << 8);
         value.value.manufacturer[company] = {payload.begin() + 2, payload.end()};
     }
+    NSArray<CBUUID*>* advertisedServices = data[CBAdvertisementDataServiceUUIDsKey];
+    for (CBUUID* service in advertisedServices)
+        value.value.service_uuids.push_back(canonicalUuid(string(service.UUIDString)));
     NSDictionary<CBUUID*, NSData*>* serviceData = data[CBAdvertisementDataServiceDataKey];
     for (CBUUID* uuid in serviceData)
         s->serviceData[id][canonicalUuid(string(uuid.UUIDString))] = bytes(serviceData[uuid]);
